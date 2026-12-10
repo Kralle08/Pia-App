@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vestaboard senden</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vestaboard">
+<meta name="theme-color" content="#f4f1ea">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root {
+  --paper: #f4f1ea;
+  --ink: #1d1f24;
+  --muted: #6b6f78;
+  --board: #17191e;
+  --tile: #262a31;
+  --tile-text: #f5efe0;
+  --accent: #e0a526;
+  --ok: #2f7d4f;
+  --bad: #b03a2e;
+  --line: #dcd7cb;
+  --display: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--display);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 520px; margin: 0 auto; padding: 20px 16px 32px; display: flex; flex-direction: column; gap: 18px; min-height: 100%; }
+h1 { font-size: 22px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.board {
+  background: var(--board);
+  border-radius: 14px;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  gap: 4px;
+  box-shadow: 0 10px 30px rgba(20, 22, 28, 0.18);
+}
+.tile {
+  aspect-ratio: 1 / 1.15;
+  background: var(--tile);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: clamp(10px, 3vw, 15px);
+  color: var(--tile-text);
+  min-width: 0;
+}
+.card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+textarea, .token {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+  font-size: 17px;
+  background: #fdfcf8;
+  color: var(--ink);
+}
+textarea { min-height: 84px; resize: none; }
+.token { font-family: var(--mono); font-size: 15px; }
+textarea:focus, .token:focus, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+.count { font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.primary {
+  background: var(--ink);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary:disabled { opacity: 0.4; cursor: default; }
+.ghost { background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; padding: 6px 0; text-decoration: underline; align-self: flex-start; }
+.status { font-size: 14px; min-height: 20px; margin: 10px 0 0; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--bad); }
+ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+li.msg {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+li.msg .body { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
+.pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; align-self: start; }
+.pill.sent { background: #e3f1e8; color: var(--ok); }
+.pill.failed { background: #f6e0dd; color: var(--bad); }
+.pill.queued { background: #f4ecd3; color: #7a5a00; }
+.stack { display: flex; flex-direction: column; gap: 18px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Vestaboard senden</h1>
+    <p class="sub">Was du hier schickst, erscheint direkt am Board.</p>
+  </header>
+
+  <section id="setup" class="card hidden">
+    <h2>Einmal einrichten</h2>
+    <p class="sub" style="margin:0 0 12px">Gib deinen persönlichen Schlüssel ein. Er bleibt nur auf diesem Gerät gespeichert.</p>
+    <input id="tokenInput" class="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Schlüssel einfügen">
+    <div class="row">
+      <span></span>
+      <button class="primary" id="saveToken">Speichern</button>
+    </div>
+    <p class="status bad" id="setupStatus" role="alert"></p>
+  </section>
+
+  <main id="app" class="stack hidden">
+    <div class="board" id="board" aria-label="Vorschau des Boards"></div>
+
+    <section class="card">
+      <h2>Nachricht</h2>
+      <textarea id="text" maxlength="45" placeholder="Was soll am Board stehen?"></textarea>
+      <div class="row">
+        <span class="count" id="count">0 / 45</span>
+        <button class="primary" id="send" disabled>Senden</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section>
+      <h2>Zuletzt gesendet</h2>
+      <ul class="list" id="list"></ul>
+      <p class="status" id="listStatus"></p>
+    </section>
+
+    <button class="ghost" id="forget">Schlüssel auf diesem Gerät entfernen</button>
+  </main>
+</div>
+
+<script>
+const API = 'https://qihbazuvngvfvbjvdxhr.supabase.co/functions/v1/send-message';
+const KEY = 'vestaboard-send-token';
+let token = null;
+
+const $ = (id) => document.getElementById(id);
+
+function loadToken() {
+  try { return localStorage.getItem(KEY); } catch (e) { return null; }
+}
+function storeToken(t) {
+  token = t;
+  try { localStorage.setItem(KEY, t); } catch (e) { /* Speicher nicht verfügbar: nur für diese Sitzung */ }
+}
+function forgetToken() {
+  token = null;
+  try { localStorage.removeItem(KEY); } catch (e) {}
+}
+
+// Gleiche Umschrift wie in der Funktion, damit die Vorschau stimmt.
+function toBoard(s) {
+  return s
+    .replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE')
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .toUpperCase();
+}
+
+// Verteilt Wörter auf 3 Zeilen à 15 Zeichen, wie das Board sie zeigt.
+function layout(text) {
+  const rows = ['', '', ''];
+  let r = 0;
+  for (const w of toBoard(text).trim().split(/\s+/).filter(Boolean)) {
+    const cur = rows[r];
+    if (cur && cur.length + 1 + w.length <= 15) { rows[r] = cur + ' ' + w; continue; }
+    if (cur) r++;
+    if (r > 2) break;
+    rows[r] = w.slice(0, 15);
+  }
+  return rows;
+}
+
+function esc(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function renderBoard(text) {
+  const cells = layout(text).map((row) => row.padEnd(15, ' ').split('')).flat();
+  $('board').innerHTML = cells
+    .map((c) => `<div class="tile">${c === ' ' ? '' : esc(c)}</div>`)
+    .join('');
+}
+
+function setStatus(msg, kind) {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+function updateSendState() {
+  const t = $('text');
+  $('count').textContent = t.value.length + ' / 45';
+  $('send').disabled = !t.value.trim();
+}
+
+function showSetup(msg) {
+  $('app').classList.add('hidden');
+  $('setup').classList.remove('hidden');
+  $('setupStatus').textContent = msg || '';
+  $('tokenInput').value = '';
+  $('tokenInput').focus();
+}
+
+function showApp() {
+  $('setup').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  loadList();
+}
+
+const STATUS_LABEL = { sent: 'gesendet', failed: 'fehlgeschlagen', queued: 'wartet' };
+
+async function loadList() {
+  const list = $('list');
+  const info = $('listStatus');
+  info.textContent = '';
+  try {
+    const res = await fetch(API, { headers: { Authorization: 'Bearer ' + token } });
+    if (res.status === 401) { forgetToken(); showSetup('Der Schlüssel ist nicht mehr gültig. Bitte neu eingeben.'); return; }
+    if (res.status === 403) { list.innerHTML = ''; info.textContent = 'Den Verlauf sehen nur Ralf und Pia.'; return; }
+    if (!res.ok) { info.textContent = 'Der Verlauf konnte nicht geladen werden.'; return; }
+    const { messages = [] } = await res.json();
+    if (!messages.length) { list.innerHTML = ''; info.textContent = 'Noch keine Nachrichten.'; return; }
+    list.innerHTML = messages.map((m) => {
+      const who = m.sender && m.sender.name ? m.sender.name : 'Unbekannt';
+      const when = new Date(m.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+      return `<li class="msg">
+        <span class="body">${esc(m.body)}</span>
+        <span class="pill ${esc(m.status)}">${STATUS_LABEL[m.status] || esc(m.status)}</span>
+        <span class="meta">${esc(who)} · ${esc(when)}</span>
+      </li>`;
+    }).join('');
+  } catch (e) {
+    info.textContent = 'Keine Verbindung zum Verlauf.';
+  }
+}
+
+async function send() {
+  const body = $('text').value.trim();
+  if (!body) return;
+  $('send').disabled = true;
+  setStatus('Wird gesendet …');
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: body }),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) {
+      forgetToken();
+      showSetup('Der Schlüssel passt nicht mehr. Bitte neu eingeben.');
+      return;
+    }
+    if (res.status === 429) setStatus('Tageslimit erreicht. Morgen geht es wieder.', 'bad');
+    else if (res.status === 400) setStatus('Der Text muss 1 bis 45 Zeichen lang sein.', 'bad');
+    else if (res.ok && data && data.ok) {
+      setStatus('Am Board angekommen.', 'ok');
+      $('text').value = '';
+      renderBoard('');
+    } else setStatus('Das Board hat nicht geantwortet. Bitte nochmal versuchen.', 'bad');
+    loadList();
+  } catch (e) {
+    setStatus('Keine Verbindung. Prüf bitte das WLAN.', 'bad');
+  } finally {
+    updateSendState();
+  }
+}
+
+async function saveToken() {
+  const t = $('tokenInput').value.trim();
+  if (!t) { $('setupStatus').textContent = 'Bitte den Schlüssel eingeben.'; return; }
+  $('saveToken').disabled = true;
+  $('setupStatus').textContent = 'Prüfe Schlüssel …';
+  try {
+    const res = await fetch(API, { headers: { Authorization: 'Bearer ' + t } });
+    if (res.status === 401) { $('setupStatus').textContent = 'Dieser Schlüssel ist nicht gültig.'; return; }
+    storeToken(t);
+    showApp();
+  } catch (e) {
+    $('setupStatus').textContent = 'Keine Verbindung. Prüf bitte das WLAN.';
+  } finally {
+    $('saveToken').disabled = false;
+  }
+}
+
+$('text').addEventListener('input', () => { updateSendState(); renderBoard($('text').value); });
+$('send').addEventListener('click', send);
+$('saveToken').addEventListener('click', saveToken);
+$('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveToken(); });
+$('forget').addEventListener('click', () => { forgetToken(); showSetup(); });
+
+renderBoard('');
+token = loadToken();
+if (token) showApp(); else showSetup();
+</script>
+</body>
+</html>
