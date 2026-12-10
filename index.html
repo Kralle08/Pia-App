@@ -89,6 +89,13 @@ textarea:focus, .token:focus, button:focus-visible { outline: 3px solid var(--ac
 .status { font-size: 14px; min-height: 20px; margin: 10px 0 0; }
 .status.ok { color: var(--ok); }
 .status.bad { color: var(--bad); }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch {
+  width: 36px; height: 36px; border-radius: 8px; border: 2px solid transparent;
+  cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15);
+}
+.swatch[aria-pressed="true"] { border-color: var(--ink); }
+.swatch.none { background: #fff; color: var(--muted); font-size: 12px; font-family: var(--display); box-shadow: inset 0 0 0 1px var(--line); width: auto; padding: 0 10px; }
 ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 li.msg {
   display: grid;
@@ -140,6 +147,11 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="card">
+      <h2>Hintergrundfarbe</h2>
+      <div class="swatches" id="swatches" role="group" aria-label="Hintergrundfarbe"></div>
+    </section>
+
     <section>
       <h2>Zuletzt gesendet</h2>
       <ul class="list" id="list"></ul>
@@ -154,6 +166,20 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
 const API = 'https://qihbazuvngvfvbjvdxhr.supabase.co/functions/v1/send-message';
 const KEY = 'vestaboard-send-token';
 let token = null;
+let color = null;
+
+// Farben wie auf dem Board (Codes 63 bis 70), hier nur zur Anzeige
+const COLORS = [
+  { id: 'rot', label: 'Rot', hex: '#d9352b' },
+  { id: 'orange', label: 'Orange', hex: '#f08a24' },
+  { id: 'gelb', label: 'Gelb', hex: '#f2d33b' },
+  { id: 'gruen', label: 'Grün', hex: '#3aa35b' },
+  { id: 'blau', label: 'Blau', hex: '#2f6fd6' },
+  { id: 'violett', label: 'Violett', hex: '#8a4fc9' },
+  { id: 'weiss', label: 'Weiß', hex: '#f4f4f0' },
+  { id: 'schwarz', label: 'Schwarz', hex: '#111111' },
+];
+const COLOR_HEX = Object.fromEntries(COLORS.map((c) => [c.id, c.hex]));
 
 const $ = (id) => document.getElementById(id);
 
@@ -162,33 +188,53 @@ function loadToken() {
 }
 function storeToken(t) {
   token = t;
-  try { localStorage.setItem(KEY, t); } catch (e) { /* Speicher nicht verfügbar: nur für diese Sitzung */ }
+  try { localStorage.setItem(KEY, t); } catch (e) { /* nur für diese Sitzung */ }
 }
 function forgetToken() {
   token = null;
   try { localStorage.removeItem(KEY); } catch (e) {}
 }
 
-// Gleiche Umschrift wie in der Funktion, damit die Vorschau stimmt.
+// Gleiche Umschrift und Zeichen wie in der Funktion, damit die Vorschau stimmt.
+const KNOWN = /[A-Z0-9 ,.\/?♥❤]/;
 function toBoard(s) {
-  return s
+  const upper = s
     .replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE')
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
     .replace(/ß/g, 'ss')
     .toUpperCase();
+  return Array.from(upper).filter((c) => KNOWN.test(c)).join('');
 }
 
-// Verteilt Wörter auf 3 Zeilen à 15 Zeichen, wie das Board sie zeigt.
-function layout(text) {
-  const rows = ['', '', ''];
-  let r = 0;
-  for (const w of toBoard(text).trim().split(/\s+/).filter(Boolean)) {
-    const cur = rows[r];
-    if (cur && cur.length + 1 + w.length <= 15) { rows[r] = cur + ' ' + w; continue; }
-    if (cur) r++;
-    if (r > 2) break;
-    rows[r] = w.slice(0, 15);
+function wrapLines(s) {
+  const lines = [];
+  let cur = '';
+  for (const word of s.split(/\s+/).filter(Boolean)) {
+    let w = word;
+    if (w.length > 15) {
+      if (cur) { lines.push(cur); cur = ''; }
+      while (w.length > 15) { lines.push(w.slice(0, 15)); w = w.slice(15); }
+      cur = w;
+      continue;
+    }
+    if (!cur) cur = w;
+    else if (cur.length + 1 + w.length <= 15) cur += ' ' + w;
+    else { lines.push(cur); cur = w; }
   }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+// 3 Zeilen à 15 Felder, Text waagerecht und senkrecht zentriert
+function layout(text) {
+  const lines = wrapLines(toBoard(text));
+  if (lines.length > 3) return null;
+  const rows = [Array(15).fill(''), Array(15).fill(''), Array(15).fill('')];
+  const startRow = Math.floor((3 - lines.length) / 2);
+  lines.forEach((line, i) => {
+    const left = Math.floor((15 - line.length) / 2);
+    Array.from(line).forEach((c, j) => { rows[startRow + i][left + j] = c; });
+  });
   return rows;
 }
 
@@ -197,10 +243,26 @@ function esc(s) {
 }
 
 function renderBoard(text) {
-  const cells = layout(text).map((row) => row.padEnd(15, ' ').split('')).flat();
-  $('board').innerHTML = cells
-    .map((c) => `<div class="tile">${c === ' ' ? '' : esc(c)}</div>`)
-    .join('');
+  const rows = layout(text) || [Array(15).fill(''), Array(15).fill(''), Array(15).fill('')];
+  const cells = rows.flat();
+  const bg = color ? COLOR_HEX[color] : null;
+  $('board').innerHTML = cells.map((c) => {
+    const style = !c && bg ? ` style="background:${bg}"` : '';
+    const ch = c === '❤' || c === '♥' ? '♥' : c;
+    return `<div class="tile"${style}>${c ? esc(ch) : ''}</div>`;
+  }).join('');
+}
+
+function renderSwatches() {
+  const box = $('swatches');
+  box.innerHTML = `<button class="swatch none" data-color="" aria-pressed="${color === null}">Keine</button>` +
+    COLORS.map((c) => `<button class="swatch" data-color="${c.id}" aria-label="${c.label}" title="${c.label}" style="background:${c.hex}" aria-pressed="${color === c.id}"></button>`).join('');
+  box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    color = b.dataset.color || null;
+    renderSwatches();
+    renderBoard($('text').value);
+    updateSendState();
+  }));
 }
 
 function setStatus(msg, kind) {
@@ -212,7 +274,7 @@ function setStatus(msg, kind) {
 function updateSendState() {
   const t = $('text');
   $('count').textContent = t.value.length + ' / 45';
-  $('send').disabled = !t.value.trim();
+  $('send').disabled = !t.value.trim() && !color;
 }
 
 function showSetup(msg) {
@@ -226,6 +288,8 @@ function showSetup(msg) {
 function showApp() {
   $('setup').classList.add('hidden');
   $('app').classList.remove('hidden');
+  renderSwatches();
+  renderBoard($('text').value);
   loadList();
 }
 
@@ -258,14 +322,14 @@ async function loadList() {
 
 async function send() {
   const body = $('text').value.trim();
-  if (!body) return;
+  if (!body && !color) return;
   $('send').disabled = true;
   setStatus('Wird gesendet …');
   try {
     const res = await fetch(API, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: body }),
+      body: JSON.stringify({ text: body, color }),
     });
     const data = await res.json().catch(() => null);
     if (res.status === 401) {
@@ -274,7 +338,7 @@ async function send() {
       return;
     }
     if (res.status === 429) setStatus('Tageslimit erreicht. Morgen geht es wieder.', 'bad');
-    else if (res.status === 400) setStatus('Der Text muss 1 bis 45 Zeichen lang sein.', 'bad');
+    else if (res.status === 400) setStatus('Das passt so nicht aufs Board. Bitte kürzer schreiben.', 'bad');
     else if (res.ok && data && data.ok) {
       setStatus('Am Board angekommen.', 'ok');
       $('text').value = '';
