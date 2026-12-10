@@ -95,7 +95,7 @@ textarea:focus, .token:focus, button:focus-visible { outline: 3px solid var(--ac
   cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15);
 }
 .swatch[aria-pressed="true"] { border-color: var(--ink); }
-.swatch.none { background: #fff; color: var(--muted); font-size: 12px; font-family: var(--display); box-shadow: inset 0 0 0 1px var(--line); width: auto; padding: 0 10px; }
+.swatch.none { background: #fff; color: var(--muted); font-size: 13px; font-family: var(--display); box-shadow: inset 0 0 0 1px var(--line); width: auto; padding: 0 10px; }
 ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 li.msg {
   display: grid;
@@ -108,6 +108,10 @@ li.msg {
 }
 li.msg .body { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
 li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
+.actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; }
+.mini { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.mini.danger { color: var(--bad); }
+.mini:disabled { opacity: 0.5; cursor: default; }
 .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; align-self: start; }
 .pill.sent { background: #e3f1e8; color: var(--ok); }
 .pill.failed { background: #f6e0dd; color: var(--bad); }
@@ -239,14 +243,13 @@ function layout(text) {
 }
 
 function esc(s) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 function renderBoard(text) {
   const rows = layout(text) || [Array(15).fill(''), Array(15).fill(''), Array(15).fill('')];
-  const cells = rows.flat();
   const bg = color ? COLOR_HEX[color] : null;
-  $('board').innerHTML = cells.map((c) => {
+  $('board').innerHTML = rows.flat().map((c) => {
     const style = !c && bg ? ` style="background:${bg}"` : '';
     const ch = c === '❤' || c === '♥' ? '♥' : c;
     return `<div class="tile"${style}>${c ? esc(ch) : ''}</div>`;
@@ -309,14 +312,65 @@ async function loadList() {
     list.innerHTML = messages.map((m) => {
       const who = m.sender && m.sender.name ? m.sender.name : 'Unbekannt';
       const when = new Date(m.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-      return `<li class="msg">
+      return `<li class="msg" data-id="${esc(m.id)}" data-body="${esc(m.body)}">
         <span class="body">${esc(m.body)}</span>
         <span class="pill ${esc(m.status)}">${STATUS_LABEL[m.status] || esc(m.status)}</span>
         <span class="meta">${esc(who)} · ${esc(when)}</span>
+        <div class="actions">
+          <button class="mini" data-act="resend">Nochmal senden</button>
+          <button class="mini danger" data-act="delete">Löschen</button>
+        </div>
       </li>`;
     }).join('');
   } catch (e) {
     info.textContent = 'Keine Verbindung zum Verlauf.';
+  }
+}
+
+// Alte Nachricht ins Eingabefeld holen, Farbe wird wieder gesetzt
+function resend(body) {
+  const m = body.match(/^\[Farbe (\w+)\]$/);
+  if (m) {
+    color = m[1];
+    $('text').value = '';
+  } else {
+    color = null;
+    $('text').value = body;
+  }
+  renderSwatches();
+  renderBoard($('text').value);
+  updateSendState();
+  $('text').focus();
+  setStatus('Übernommen. Prüf die Vorschau und tippe dann auf Senden.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Löschen braucht zwei Tipps, damit nichts aus Versehen weg ist
+async function onListClick(e) {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const li = btn.closest('li.msg');
+  if (btn.dataset.act === 'resend') { resend(li.dataset.body); return; }
+  if (btn.dataset.act === 'delete') {
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = '1';
+      btn.textContent = 'Sicher?';
+      setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Löschen'; }, 4000);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const res = await fetch(API + '?id=' + encodeURIComponent(li.dataset.id), {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      if (res.ok) li.remove();
+      else setStatus('Das Löschen hat nicht geklappt.', 'bad');
+    } catch (err) {
+      setStatus('Keine Verbindung. Prüf bitte das WLAN.', 'bad');
+    } finally {
+      btn.disabled = false;
+    }
   }
 }
 
@@ -374,6 +428,7 @@ $('send').addEventListener('click', send);
 $('saveToken').addEventListener('click', saveToken);
 $('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveToken(); });
 $('forget').addEventListener('click', () => { forgetToken(); showSetup(); });
+$('list').addEventListener('click', onListClick);
 
 renderBoard('');
 token = loadToken();
