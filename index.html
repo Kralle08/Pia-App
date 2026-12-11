@@ -62,9 +62,9 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: 
 }
 button.tile.free { cursor: pointer; }
 button.tile.free:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-.hint { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-textarea, .token {
+textarea, .token, input[type="datetime-local"], input[type="time"] {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -76,7 +76,7 @@ textarea, .token {
 }
 textarea { min-height: 84px; resize: none; }
 .token { font-family: var(--mono); font-size: 15px; }
-textarea:focus, .token:focus, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+textarea:focus, .token:focus, input:focus, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
 .count { font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .primary {
@@ -94,6 +94,14 @@ textarea:focus, .token:focus, button:focus-visible { outline: 3px solid var(--ac
 .status { font-size: 14px; min-height: 20px; margin: 10px 0 0; }
 .status.ok { color: var(--ok); }
 .status.bad { color: var(--bad); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.seg button {
+  font: inherit; font-size: 14px; padding: 9px 6px; border-radius: 9px;
+  border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.when { margin-top: 10px; }
+.when label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch {
   width: 36px; height: 36px; border-radius: 8px; border: 2px solid transparent;
@@ -122,6 +130,8 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
 .pill.sent { background: #e3f1e8; color: var(--ok); }
 .pill.failed { background: #f6e0dd; color: var(--bad); }
 .pill.queued { background: #f4ecd3; color: #7a5a00; }
+.pill.planned { background: #e6ecf8; color: #2a4d8f; }
+.pill.off { background: #eeeeee; color: var(--muted); }
 .stack { display: flex; flex-direction: column; gap: 18px; }
 .hidden { display: none !important; }
 </style>
@@ -151,6 +161,21 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
     <section class="card">
       <h2>Nachricht</h2>
       <textarea id="text" maxlength="45" placeholder="Was soll am Board stehen?"></textarea>
+
+      <div class="seg" role="group" aria-label="Wann senden">
+        <button type="button" data-mode="now" aria-pressed="true">Jetzt</button>
+        <button type="button" data-mode="once" aria-pressed="false">Einmal</button>
+        <button type="button" data-mode="daily" aria-pressed="false">Täglich</button>
+      </div>
+      <div class="when hidden" id="whenOnce">
+        <label for="when">Wann genau?</label>
+        <input id="when" type="datetime-local">
+      </div>
+      <div class="when hidden" id="whenDaily">
+        <label for="dailyAt">Jeden Tag um</label>
+        <input id="dailyAt" type="time">
+      </div>
+
       <div class="row">
         <span class="count" id="count">0 / 45</span>
         <button class="primary" id="send" disabled>Senden</button>
@@ -164,6 +189,12 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <div class="row-actions">
         <button class="mini" id="clearPattern">Einzelne Felder leeren</button>
       </div>
+    </section>
+
+    <section>
+      <h2>Geplant</h2>
+      <ul class="list" id="scheduled"></ul>
+      <p class="status" id="scheduledStatus"></p>
     </section>
 
     <section>
@@ -182,6 +213,7 @@ const KEY = 'vestaboard-send-token';
 let token = null;
 let color = null;               // Hintergrundfarbe für alle leeren Felder
 let pattern = emptyPattern();   // 3 x 15, null oder Farb-/Herz-Name pro Feld
+let mode = 'now';               // now | once | daily
 
 // Farben wie auf dem Board (Codes 63 bis 70), hier nur zur Anzeige
 const COLORS = [
@@ -311,7 +343,20 @@ function setStatus(msg, kind) {
 function updateSendState() {
   const t = $('text');
   $('count').textContent = t.value.length + ' / 45';
-  $('send').disabled = !t.value.trim() && !color && !hasPattern();
+  const hasContent = !!t.value.trim() || !!color || hasPattern();
+  let timeOk = true;
+  if (mode === 'once') timeOk = !!$('when').value;
+  if (mode === 'daily') timeOk = !!$('dailyAt').value;
+  $('send').disabled = !hasContent || !timeOk;
+  $('send').textContent = mode === 'now' ? 'Senden' : 'Planen';
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  $('whenOnce').classList.toggle('hidden', m !== 'once');
+  $('whenDaily').classList.toggle('hidden', m !== 'daily');
+  updateSendState();
 }
 
 function showSetup(msg) {
@@ -329,6 +374,7 @@ function showApp() {
   renderBoard($('text').value);
   updateSendState();
   loadList();
+  loadScheduled();
 }
 
 // Tippen auf ein leeres Feld: Farbe weiterschalten
@@ -348,6 +394,10 @@ $('clearPattern').addEventListener('click', () => {
   renderBoard($('text').value);
   updateSendState();
 });
+
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('when').addEventListener('input', updateSendState);
+$('dailyAt').addEventListener('input', updateSendState);
 
 const STATUS_LABEL = { sent: 'gesendet', failed: 'fehlgeschlagen', queued: 'wartet' };
 
@@ -379,6 +429,37 @@ async function loadList() {
   }
 }
 
+async function loadScheduled() {
+  const list = $('scheduled');
+  const info = $('scheduledStatus');
+  info.textContent = '';
+  try {
+    const res = await fetch(API + '?scheduled=1', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) { list.innerHTML = ''; return; }
+    const { scheduled = [] } = await res.json();
+    if (!scheduled.length) { list.innerHTML = ''; info.textContent = 'Nichts geplant.'; return; }
+    list.innerHTML = scheduled.map((s) => {
+      const who = s.sender && s.sender.name ? s.sender.name : 'Unbekannt';
+      let when;
+      if (s.daily_time) when = `Jeden Tag um ${String(s.daily_time).slice(0, 5)}`;
+      else when = new Date(s.run_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+      const label = s.text || (s.color ? `Farbe ${s.color}` : 'Muster');
+      const pill = s.active ? 'planned' : 'off';
+      const pillText = s.active ? 'geplant' : 'erledigt';
+      return `<li class="msg" data-sid="${esc(s.id)}">
+        <span class="body">${esc(label)}</span>
+        <span class="pill ${pill}">${pillText}</span>
+        <span class="meta">${esc(who)} · ${esc(when)}</span>
+        <div class="actions">
+          <button class="mini danger" data-act="unschedule">Entfernen</button>
+        </div>
+      </li>`;
+    }).join('');
+  } catch (e) {
+    info.textContent = 'Keine Verbindung zu den geplanten Nachrichten.';
+  }
+}
+
 // Alte Nachricht ins Eingabefeld holen, Farbe wird wieder gesetzt
 function resend(body) {
   const m = body.match(/^\[Farbe (\w+)\]$/);
@@ -394,24 +475,29 @@ function resend(body) {
 }
 
 // Löschen braucht zwei Tipps, damit nichts aus Versehen weg ist
+function armOnce(btn, label, hint) {
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = '1';
+    btn.textContent = 'Sicher? Nochmal tippen';
+    setStatus(hint);
+    setTimeout(() => {
+      if (!btn.dataset.armed) return;
+      delete btn.dataset.armed;
+      btn.textContent = label;
+    }, 8000);
+    return false;
+  }
+  delete btn.dataset.armed;
+  return true;
+}
+
 async function onListClick(e) {
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
   const li = btn.closest('li.msg');
   if (btn.dataset.act === 'resend') { resend(li.dataset.body); return; }
   if (btn.dataset.act === 'delete') {
-    if (!btn.dataset.armed) {
-      btn.dataset.armed = '1';
-      btn.textContent = 'Sicher? Nochmal tippen';
-      setStatus('Zum Löschen noch einmal auf „Löschen“ tippen. Das geht 8 Sekunden lang.');
-      setTimeout(() => {
-        if (!btn.dataset.armed) return;
-        delete btn.dataset.armed;
-        btn.textContent = 'Löschen';
-      }, 8000);
-      return;
-    }
-    delete btn.dataset.armed;
+    if (!armOnce(btn, 'Löschen', 'Zum Löschen noch einmal auf „Löschen“ tippen. Das geht 8 Sekunden lang.')) return;
     btn.disabled = true;
     btn.textContent = 'Wird gelöscht …';
     try {
@@ -429,16 +515,48 @@ async function onListClick(e) {
   }
 }
 
+async function onScheduledClick(e) {
+  const btn = e.target.closest('button[data-act="unschedule"]');
+  if (!btn) return;
+  const li = btn.closest('li.msg');
+  if (!armOnce(btn, 'Entfernen', 'Zum Entfernen noch einmal tippen. Das geht 8 Sekunden lang.')) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch(API + '?scheduled_id=' + encodeURIComponent(li.dataset.sid), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    if (res.ok) { li.remove(); setStatus('Geplante Nachricht entfernt.', 'ok'); }
+    else { setStatus('Das Entfernen hat nicht geklappt.', 'bad'); btn.disabled = false; btn.textContent = 'Entfernen'; }
+  } catch (err) {
+    setStatus('Keine Verbindung. Prüf bitte das WLAN.', 'bad');
+    btn.disabled = false;
+    btn.textContent = 'Entfernen';
+  }
+}
+
 async function send() {
   const body = $('text').value.trim();
   if (!body && !color && !hasPattern()) return;
   $('send').disabled = true;
-  setStatus('Wird gesendet …');
+  const payload = { text: body, color, pattern: hasPattern() ? pattern : null };
+  let url = API;
+  if (mode === 'once') {
+    // datetime-local ist die Ortszeit des Geräts (Berlin); umgerechnet in UTC
+    const when = new Date($('when').value);
+    if (isNaN(when) || when <= new Date()) { setStatus('Bitte einen Zeitpunkt in der Zukunft wählen.', 'bad'); updateSendState(); return; }
+    payload.run_at = when.toISOString();
+    url = API + '?scheduled=1';
+  } else if (mode === 'daily') {
+    payload.daily_time = $('dailyAt').value;
+    url = API + '?scheduled=1';
+  }
+  setStatus(mode === 'now' ? 'Wird gesendet …' : 'Wird geplant …');
   try {
-    const res = await fetch(API, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: body, color, pattern: hasPattern() ? pattern : null }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => null);
     if (res.status === 401) {
@@ -447,14 +565,20 @@ async function send() {
       return;
     }
     if (res.status === 429) setStatus('Tageslimit erreicht. Morgen geht es wieder.', 'bad');
-    else if (res.status === 400) setStatus('Das passt so nicht aufs Board. Bitte kürzer schreiben.', 'bad');
-    else if (res.ok && data && data.ok) {
+    else if (res.status === 400) setStatus('Das passt so nicht. Bitte Text oder Zeit prüfen.', 'bad');
+    else if (mode !== 'now' && res.ok && data && data.ok) {
+      setStatus(mode === 'once' ? 'Geplant. Es wird zur gewählten Zeit gesendet.' : 'Geplant. Jeden Tag zur gewählten Zeit.', 'ok');
+      $('text').value = '';
+      pattern = emptyPattern();
+      renderBoard('');
+      loadScheduled();
+    } else if (mode === 'now' && res.ok && data && data.ok) {
       setStatus('Am Board angekommen.', 'ok');
       $('text').value = '';
       pattern = emptyPattern();
       renderBoard('');
+      loadList();
     } else setStatus('Das Board hat nicht geantwortet. Bitte nochmal versuchen.', 'bad');
-    loadList();
   } catch (e) {
     setStatus('Keine Verbindung. Prüf bitte das WLAN.', 'bad');
   } finally {
@@ -485,6 +609,7 @@ $('saveToken').addEventListener('click', saveToken);
 $('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveToken(); });
 $('forget').addEventListener('click', () => { forgetToken(); showSetup(); });
 $('list').addEventListener('click', onListClick);
+$('scheduled').addEventListener('click', onScheduledClick);
 
 renderBoard('');
 token = loadToken();
