@@ -203,7 +203,6 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <p class="status" id="listStatus"></p>
     </section>
 
-    <button class="ghost" id="forget">Schlüssel auf diesem Gerät entfernen</button>
   </main>
 </div>
 
@@ -612,7 +611,6 @@ $('text').addEventListener('input', () => { updateSendState(); renderBoard($('te
 $('send').addEventListener('click', send);
 $('saveToken').addEventListener('click', saveToken);
 $('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveToken(); });
-$('forget').addEventListener('click', () => { forgetToken(); showSetup(); });
 $('list').addEventListener('click', onListClick);
 $('scheduled').addEventListener('click', onScheduledClick);
 
