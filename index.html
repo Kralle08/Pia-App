@@ -94,7 +94,7 @@ textarea:focus, .token:focus, input:focus, button:focus-visible { outline: 3px s
 .status { font-size: 14px; min-height: 20px; margin: 10px 0 0; }
 .status.ok { color: var(--ok); }
 .status.bad { color: var(--bad); }
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
 .seg button {
   font: inherit; font-size: 14px; padding: 9px 6px; border-radius: 9px;
   border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer;
@@ -169,25 +169,29 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
 
     <section class="card">
       <h2>Nachricht</h2>
-      <textarea id="text" maxlength="45" placeholder="Was soll am Board stehen?"></textarea>
+      <textarea id="text" placeholder="Was soll am Board stehen?"></textarea>
 
       <div class="seg guest-hide" role="group" aria-label="Wann senden">
         <button type="button" data-mode="now" aria-pressed="true">Jetzt</button>
+        <button type="button" data-mode="remind" aria-pressed="false">Erinnerung</button>
         <button type="button" data-mode="once" aria-pressed="false">Einmal</button>
         <button type="button" data-mode="daily" aria-pressed="false">Täglich</button>
       </div>
       <div class="when hidden guest-hide" id="whenOnce">
         <label for="when">Wann genau?</label>
         <input id="when" type="datetime-local">
+      </div>
+      <div class="when hidden guest-hide" id="whenDaily">
+        <label for="dailyAt">Jeden Tag um</label>
+        <input id="dailyAt" type="time">
+      </div>
+      <div class="when hidden guest-hide" id="whenRemind">
+        <p class="hint" id="remindHint">Sag oder schreib in den Text zum Beispiel „in 10 Minuten“, oder tippe eine Schnellwahl:</p>
         <div class="row-actions">
           <button class="mini" type="button" data-in="15">In 15 Min</button>
           <button class="mini" type="button" data-in="60">In 1 Std</button>
           <button class="mini" type="button" data-in="120">In 2 Std</button>
         </div>
-      </div>
-      <div class="when hidden guest-hide" id="whenDaily">
-        <label for="dailyAt">Jeden Tag um</label>
-        <input id="dailyAt" type="time">
       </div>
 
       <div class="row">
@@ -295,6 +299,7 @@ const COLOR_HEX = Object.fromEntries(COLORS.map((c) => [c.id, c.hex]));
 const CYCLE = [null, ...COLORS.map((c) => c.id), 'herz'];
 
 const $ = (id) => document.getElementById(id);
+let remindMins = null;          // Erinnerung per Schnellwahl: Minuten bis zum Board
 
 function emptyPattern() {
   return [Array(15).fill(null), Array(15).fill(null), Array(15).fill(null)];
@@ -360,7 +365,7 @@ function esc(s) {
 }
 
 function renderBoard(text) {
-  const rows = layout(text) || [Array(15).fill(''), Array(15).fill(''), Array(15).fill('')];
+  const rows = layout(stripTime(text)) || [Array(15).fill(''), Array(15).fill(''), Array(15).fill('')];
   const bg = color ? COLOR_HEX[color] : null;
   const html = [];
   for (let i = 0; i < 3; i++) {
@@ -407,16 +412,18 @@ function setStatus(msg, kind) {
 function updateSendState() {
   const t = $('text');
   // Passt der Text wirklich auf 3 Zeilen à 15 Zeichen? Nur die Länge reicht nicht.
-  const fits = !t.value.trim() || layout(t.value) !== null;
+  const shown = stripTime(t.value);
+  const fits = !shown || layout(shown) !== null;
   $('count').textContent = fits
-    ? t.value.length + ' / 45'
-    : t.value.length + ' / 45 · zu lang für das Board';
+    ? shown.length + ' / 45'
+    : shown.length + ' / 45 · zu lang für das Board';
   $('count').style.color = fits ? '' : 'var(--bad)';
   const hasContent = !!t.value.trim() || !!color || hasPattern();
   const rel = parseRelative(t.value.trim());
   let timeOk = true;
   if (!rel && mode === 'once') timeOk = !!$('when').value;
   if (!rel && mode === 'daily') timeOk = !!$('dailyAt').value;
+  if (!rel && mode === 'remind') timeOk = remindMins !== null;
   $('send').disabled = !hasContent || !timeOk || !fits;
   $('send').textContent = (mode === 'now' && !rel) ? 'Senden' : 'Planen';
 }
@@ -426,6 +433,8 @@ function setMode(m) {
   document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   $('whenOnce').classList.toggle('hidden', m !== 'once');
   $('whenDaily').classList.toggle('hidden', m !== 'daily');
+  $('whenRemind').classList.toggle('hidden', m !== 'remind');
+  if (m !== 'remind') remindMins = null;
   updateSendState();
 }
 
@@ -485,13 +494,15 @@ $('clearPattern').addEventListener('click', () => {
 
 document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $('when').addEventListener('input', updateSendState);
-// Schnell-Erinnerung: Zeitpunkt in 15 Minuten, 1 oder 2 Stunden setzen (Ortszeit des Geräts)
+// Erinnerung per Schnellwahl: 15 Minuten, 1 oder 2 Stunden
 document.querySelectorAll('[data-in]').forEach((b) => b.addEventListener('click', () => {
-  const d = new Date(Date.now() + Number(b.dataset.in) * 60000);
-  const p = (n) => String(n).padStart(2, '0');
-  $('when').value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-  setMode('once');
+  remindMins = Number(b.dataset.in);
+  setMode('remind');
+  remindMins = Number(b.dataset.in);
+  const label = remindMins < 60 ? remindMins + ' Minuten' : (remindMins / 60) + ' Stunde(n)';
+  $('remindHint').textContent = 'Erinnerung in ' + label + '. Jetzt den Text eingeben und auf Planen tippen.';
   $('text').focus();
+  updateSendState();
 }));
 $('dailyAt').addEventListener('input', updateSendState);
 
@@ -642,8 +653,17 @@ function parseRelative(text) {
   if (!n) return null;
   const mins = /^st/i.test(m[2]) ? n * 60 : n;
   if (mins < 1 || mins > 1440) return null;
-  const cleaned = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+  let cleaned = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+  // „erinnere mich (daran) (an)“ am Anfang weglassen, nur die Sache bleibt am Board
+  cleaned = cleaned.replace(/^erinnere?\s+(mich|uns)\s+(bitte\s+)?(daran\s+)?(an\s+)?/i, '').trim();
   return { mins, cleaned };
+}
+
+// Der Text, der wirklich am Board landet: ohne die Zeitangabe
+function stripTime(text) {
+  const t = text.trim();
+  const rel = parseRelative(t);
+  return rel ? rel.cleaned : t;
 }
 
 async function send() {
@@ -658,8 +678,15 @@ async function send() {
   const payload = { text: body, color, pattern: hasPattern() ? pattern : null };
   const planned = !!rel || mode !== 'now';
   let url = API;
-  if (rel) {
-    payload.run_at = new Date(Date.now() + rel.mins * 60000).toISOString();
+  // Erinnerung: Zeit aus dem Text (z. B. „in 10 Minuten“) oder aus der Schnellwahl
+  const remindLater = rel ? rel.mins : (mode === 'remind' ? remindMins : null);
+  if (mode === 'remind' && !remindLater) {
+    setStatus('Bitte eine Zeit wählen oder im Text sagen, z. B. „in 10 Minuten“.', 'bad');
+    updateSendState();
+    return;
+  }
+  if (remindLater) {
+    payload.run_at = new Date(Date.now() + remindLater * 60000).toISOString();
     url = API + '?scheduled=1';
   } else if (mode === 'once') {
     // datetime-local ist die Ortszeit des Geräts (Berlin); umgerechnet in UTC
@@ -691,6 +718,8 @@ async function send() {
       $('text').value = '';
       pattern = emptyPattern();
       renderBoard('');
+      remindMins = null;
+      $('remindHint').textContent = 'Sag oder schreib in den Text zum Beispiel „in 10 Minuten“, oder tippe eine Schnellwahl:';
       loadScheduled();
     } else if (!planned && res.ok && data && data.ok) {
       setStatus('Am Board angekommen.', 'ok');
