@@ -222,17 +222,23 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       <p class="status bad" id="newError"></p>
     </section>
 
-    <section class="card owner-only">
-      <h2>Uhr und Verlauf</h2>
-      <p class="hint">Digitale Uhr: zeigt jede Minute die Uhrzeit, z. B. „12.25“, bis jemand eine Nachricht sendet. Verlauf löschen entfernt nur die Einträge hier, nicht das Board.</p>
+    <section class="card guest-hide">
+      <h2>Digitale Uhr</h2>
+      <p class="hint">Zeigt jede Minute die Uhrzeit, z. B. „12.25“, bis jemand eine Nachricht sendet.</p>
       <div class="row-actions">
         <button class="mini" id="liveOn">Digitale Uhr einschalten</button>
         <button class="mini" id="liveOff">Digitale Uhr ausschalten</button>
       </div>
+      <p class="status" id="clockStatus"></p>
+    </section>
+
+    <section class="card owner-only">
+      <h2>Verlauf</h2>
+      <p class="hint">Löscht alle Einträge im Verlauf. Das Board bleibt, wie es ist.</p>
       <div class="row-actions">
         <button class="mini danger" id="clearAll">Kompletten Verlauf löschen</button>
       </div>
-      <p class="status" id="ownerStatus"></p>
+      <p class="status" id="delStatus"></p>
     </section>
 
     <section class="guest-hide">
@@ -729,7 +735,7 @@ $('newMake').addEventListener('click', async () => {
 
 // Digitale Uhr ein- oder ausschalten
 async function setLiveClock(on) {
-  const info = $('ownerStatus');
+  const info = $('clockStatus');
   info.className = 'status';
   info.textContent = on ? 'Uhr wird eingeschaltet …' : 'Uhr wird ausgeschaltet …';
   try {
@@ -756,7 +762,7 @@ $('liveOff').addEventListener('click', () => setLiveClock(false));
 // Kompletten Verlauf löschen, nur nach zweimal Tippen
 $('clearAll').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
-  const info = $('ownerStatus');
+  const info = $('delStatus');
   if (!armOnce(btn, 'Kompletten Verlauf löschen', 'Zum endgültigen Löschen noch einmal tippen. Das geht 8 Sekunden lang.')) return;
   btn.disabled = true;
   info.className = 'status';
