@@ -342,12 +342,17 @@ function setStatus(msg, kind) {
 
 function updateSendState() {
   const t = $('text');
-  $('count').textContent = t.value.length + ' / 45';
+  // Passt der Text wirklich auf 3 Zeilen à 15 Zeichen? Nur die Länge reicht nicht.
+  const fits = !t.value.trim() || layout(t.value) !== null;
+  $('count').textContent = fits
+    ? t.value.length + ' / 45'
+    : t.value.length + ' / 45 · zu lang für das Board';
+  $('count').style.color = fits ? '' : 'var(--bad)';
   const hasContent = !!t.value.trim() || !!color || hasPattern();
   let timeOk = true;
   if (mode === 'once') timeOk = !!$('when').value;
   if (mode === 'daily') timeOk = !!$('dailyAt').value;
-  $('send').disabled = !hasContent || !timeOk;
+  $('send').disabled = !hasContent || !timeOk || !fits;
   $('send').textContent = mode === 'now' ? 'Senden' : 'Planen';
 }
 
