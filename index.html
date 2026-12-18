@@ -205,7 +205,7 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       <p class="hint">Schlüssel eingeben, dann erscheint der Code. Er wird nur in diesem Browser erzeugt und nirgendwohin geschickt.</p>
       <input id="qrKey" class="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Schlüssel eingeben" style="margin-top:10px">
       <div class="row-actions"><button class="mini" id="qrMake">QR-Code zeigen</button></div>
-      <canvas id="qrCanvas" style="display:none;margin-top:12px;width:100%;max-width:260px;background:#fff;border-radius:8px"></canvas>
+      <div id="qrCanvas" style="display:none;margin-top:12px;background:#fff;padding:8px;border-radius:8px;width:fit-content"></div>
       <p class="status" id="qrStatus"></p>
     </section>
 
@@ -217,7 +217,7 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       <div id="newResult" style="display:none;margin-top:12px">
         <p class="status ok" id="newStatus"></p>
         <input id="newKey" class="token" type="text" readonly onclick="this.select()" style="margin-top:6px">
-        <canvas id="newCanvas" style="margin-top:12px;width:100%;max-width:260px;background:#fff;border-radius:8px"></canvas>
+        <div id="newCanvas" style="margin-top:12px;background:#fff;padding:8px;border-radius:8px;width:fit-content"></div>
       </div>
       <p class="status bad" id="newError"></p>
     </section>
@@ -238,7 +238,7 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
 const API ='https://qihbazuvngvfvbjvdxhr.supabase.co/functions/v1/send-message';
 const KEY = 'vestaboard-send-token';
@@ -705,7 +705,7 @@ $('newMake').addEventListener('click', async () => {
     $('newKey').value = data.token;
     $('newStatus').textContent = name + ' ist angelegt. Schlüssel jetzt speichern, bevor du die Seite verlässt.';
     $('newResult').style.display = 'block';
-    QRCode.toCanvas($('newCanvas'), data.token, { width: 260, margin: 2 }, () => {});
+    makeQr($('newCanvas'), data.token);
     $('newName').value = '';
   } catch (e) {
     $('newError').textContent = 'Keine Verbindung. Prüf bitte das WLAN.';
@@ -714,17 +714,25 @@ $('newMake').addEventListener('click', async () => {
   }
 });
 
+// QR-Code in einen Container zeichnen (nur lokal im Browser)
+function makeQr(container, text) {
+  container.innerHTML = '';
+  new QRCode(container, { text, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
+}
+
 // QR-Code für einen Schlüssel erzeugen (nur lokal im Browser)
 $('qrMake').addEventListener('click', () => {
   const key = $('qrKey').value.trim();
-  const canvas = $('qrCanvas');
+  const box = $('qrCanvas');
   if (!key) { $('qrStatus').textContent = 'Bitte erst den Schlüssel eingeben.'; return; }
   if (typeof QRCode === 'undefined') { $('qrStatus').textContent = 'Die QR-Bibliothek ist nicht geladen. Seite neu laden.'; return; }
-  QRCode.toCanvas(canvas, key, { width: 260, margin: 2 }, (err) => {
-    if (err) { $('qrStatus').textContent = 'Der QR-Code konnte nicht erzeugt werden.'; return; }
-    canvas.style.display = 'block';
+  try {
+    makeQr(box, key);
+    box.style.display = 'block';
     $('qrStatus').textContent = 'Fertig. Bitte nach dem Scannen oder Ausdrucken das Feld leeren.';
-  });
+  } catch (e) {
+    $('qrStatus').textContent = 'Der QR-Code konnte nicht erzeugt werden.';
+  }
 });
 $('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveToken(); });
 $('list').addEventListener('click', onListClick);
