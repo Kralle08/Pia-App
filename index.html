@@ -134,6 +134,11 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
 .pill.off { background: #eeeeee; color: var(--muted); }
 .stack { display: flex; flex-direction: column; gap: 18px; }
 .hidden { display: none !important; }
+/* Rollen: Gäste sehen nur Board, Textfeld und den eigenen Verlauf. Partnerin sieht keine Gast-Verwaltung. */
+body[data-role="guest"] .guest-hide,
+body[data-role="partner"] .owner-only,
+body[data-role="guest"] .owner-only { display: none !important; }
+body[data-role="guest"] button[data-act="delete"] { display: none !important; }
 </style>
 </head>
 <body>
@@ -166,16 +171,16 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <h2>Nachricht</h2>
       <textarea id="text" maxlength="45" placeholder="Was soll am Board stehen?"></textarea>
 
-      <div class="seg" role="group" aria-label="Wann senden">
+      <div class="seg guest-hide" role="group" aria-label="Wann senden">
         <button type="button" data-mode="now" aria-pressed="true">Jetzt</button>
         <button type="button" data-mode="once" aria-pressed="false">Einmal</button>
         <button type="button" data-mode="daily" aria-pressed="false">Täglich</button>
       </div>
-      <div class="when hidden" id="whenOnce">
+      <div class="when hidden guest-hide" id="whenOnce">
         <label for="when">Wann genau?</label>
         <input id="when" type="datetime-local">
       </div>
-      <div class="when hidden" id="whenDaily">
+      <div class="when hidden guest-hide" id="whenDaily">
         <label for="dailyAt">Jeden Tag um</label>
         <input id="dailyAt" type="time">
       </div>
@@ -195,7 +200,7 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       </div>
     </section>
 
-    <section class="card">
+    <section class="card owner-only">
       <h2>QR-Code für einen Schlüssel</h2>
       <p class="hint">Schlüssel eingeben, dann erscheint der Code. Er wird nur in diesem Browser erzeugt und nirgendwohin geschickt.</p>
       <input id="qrKey" class="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Schlüssel eingeben" style="margin-top:10px">
@@ -204,7 +209,7 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <p class="status" id="qrStatus"></p>
     </section>
 
-    <section class="card">
+    <section class="card owner-only">
       <h2>Neue Gast-Person</h2>
       <p class="hint">Name eingeben, dann erstellt die App den Schlüssel. Er erscheint nur hier auf dem Bildschirm, einmal. Bitte sofort im Passwort-Manager speichern und den QR-Code scannen lassen.</p>
       <input id="newName" type="text" maxlength="20" placeholder="Name, zum Beispiel Kai" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;font-size:17px;background:#fdfcf8;margin-top:10px">
@@ -217,7 +222,7 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <p class="status bad" id="newError"></p>
     </section>
 
-    <section>
+    <section class="guest-hide">
       <h2>Geplant</h2>
       <ul class="list" id="scheduled"></ul>
       <p class="status" id="scheduledStatus"></p>
@@ -407,6 +412,24 @@ function showApp() {
   updateSendState();
   loadList();
   loadScheduled();
+  applyRole();
+}
+
+// Rolle erkennen, ohne etwas zu verändern:
+// - Leerer Name beim Anlegen: nur der Besitzer bekommt 400, alle anderen 403.
+// - DELETE ohne Eintrag: Besitzer und Partnerin bekommen 400, Gäste 403.
+async function applyRole() {
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  let role = 'guest';
+  try {
+    const owner = await fetch(API, { method: 'POST', headers, body: JSON.stringify({ create_guest: { name: '' } }) });
+    if (owner.status === 400) role = 'owner';
+    else {
+      const del = await fetch(API, { method: 'DELETE', headers });
+      role = del.status === 400 ? 'partner' : 'guest';
+    }
+  } catch (e) { /* bei Netzfehler bleibt die eingeschränkte Ansicht */ }
+  document.body.dataset.role = role;
 }
 
 // Tippen auf ein leeres Feld: Farbe weiterschalten
