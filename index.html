@@ -229,6 +229,14 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
         <button class="mini" id="liveOn">Digitale Uhr einschalten</button>
         <button class="mini" id="liveOff">Digitale Uhr ausschalten</button>
       </div>
+      <p class="hint">Hintergrund der Uhr:</p>
+      <div class="row-actions">
+        <button class="mini" data-bg="schwarz">Schwarz</button>
+        <button class="mini" data-bg="rot">Rot</button>
+        <button class="mini" data-bg="gelb">Gelb</button>
+        <button class="mini" data-bg="gruen">Grün</button>
+        <button class="mini" data-bg="blau">Blau</button>
+      </div>
       <p class="status" id="clockStatus"></p>
     </section>
 
@@ -756,6 +764,27 @@ async function setLiveClock(on) {
     info.textContent = 'Keine Verbindung. Prüf bitte das WLAN.';
   }
 }
+// Hintergrundfarbe der Uhr wählen (wirkt sofort, falls die Uhr läuft)
+async function setClockColor(name) {
+  const info = $('clockStatus');
+  info.className = 'status';
+  info.textContent = 'Farbe wird gesetzt …';
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ live_color: name }),
+    });
+    info.className = res.ok ? 'status ok' : 'status bad';
+    info.textContent = res.ok ? 'Hintergrund: ' + name + '.' : 'Das hat nicht geklappt.';
+  } catch (e) {
+    info.className = 'status bad';
+    info.textContent = 'Keine Verbindung. Prüf bitte das WLAN.';
+  }
+}
+document.querySelectorAll('[data-bg]').forEach((b) => {
+  b.addEventListener('click', () => setClockColor(b.dataset.bg));
+});
 $('liveOn').addEventListener('click', () => setLiveClock(true));
 $('liveOff').addEventListener('click', () => setLiveClock(false));
 
