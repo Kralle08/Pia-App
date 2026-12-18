@@ -204,6 +204,19 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <p class="status" id="qrStatus"></p>
     </section>
 
+    <section class="card">
+      <h2>Neue Gast-Person</h2>
+      <p class="hint">Name eingeben, dann erstellt die App den Schlüssel. Er erscheint nur hier auf dem Bildschirm, einmal. Bitte sofort im Passwort-Manager speichern und den QR-Code scannen lassen.</p>
+      <input id="newName" type="text" maxlength="20" placeholder="Name, zum Beispiel Kai" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;font-size:17px;background:#fdfcf8;margin-top:10px">
+      <div class="row-actions"><button class="mini" id="newMake">Schlüssel erstellen</button></div>
+      <div id="newResult" style="display:none;margin-top:12px">
+        <p class="status ok" id="newStatus"></p>
+        <input id="newKey" class="token" type="text" readonly onclick="this.select()" style="margin-top:6px">
+        <canvas id="newCanvas" style="margin-top:12px;width:100%;max-width:260px;background:#fff;border-radius:8px"></canvas>
+      </div>
+      <p class="status bad" id="newError"></p>
+    </section>
+
     <section>
       <h2>Geplant</h2>
       <ul class="list" id="scheduled"></ul>
@@ -649,6 +662,33 @@ $('qrFile').addEventListener('change', (e) => {
   img.onerror = () => { $('setupStatus').textContent = 'Das Foto konnte nicht geöffnet werden.'; };
   img.src = URL.createObjectURL(file);
   e.target.value = '';
+});
+
+// Neue Gast-Person anlegen (nur der Besitzer kann das, der Server prüft es)
+$('newMake').addEventListener('click', async () => {
+  const name = $('newName').value.trim();
+  $('newError').textContent = '';
+  if (!name) { $('newError').textContent = 'Bitte einen Namen eingeben.'; return; }
+  $('newMake').disabled = true;
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ create_guest: { name } }),
+    });
+    if (res.status === 403) { $('newError').textContent = 'Nur der Besitzer kann neue Personen anlegen.'; return; }
+    if (!res.ok) { $('newError').textContent = 'Das hat nicht geklappt. Bitte nochmal versuchen.'; return; }
+    const data = await res.json();
+    $('newKey').value = data.token;
+    $('newStatus').textContent = name + ' ist angelegt. Schlüssel jetzt speichern, bevor du die Seite verlässt.';
+    $('newResult').style.display = 'block';
+    QRCode.toCanvas($('newCanvas'), data.token, { width: 260, margin: 2 }, () => {});
+    $('newName').value = '';
+  } catch (e) {
+    $('newError').textContent = 'Keine Verbindung. Prüf bitte das WLAN.';
+  } finally {
+    $('newMake').disabled = false;
+  }
 });
 
 // QR-Code für einen Schlüssel erzeugen (nur lokal im Browser)
