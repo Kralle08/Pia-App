@@ -152,6 +152,10 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       <button class="primary" id="saveToken">Speichern</button>
     </div>
     <p class="status bad" id="setupStatus" role="alert"></p>
+    <div class="row">
+      <span class="hint">Oder QR-Code abfotografieren:</span>
+      <label class="primary" style="cursor:pointer">Foto wählen<input id="qrFile" type="file" accept="image/*" style="display:none"></label>
+    </div>
   </section>
 
   <main id="app" class="stack hidden">
@@ -191,6 +195,15 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
       </div>
     </section>
 
+    <section class="card">
+      <h2>QR-Code für einen Schlüssel</h2>
+      <p class="hint">Schlüssel eingeben, dann erscheint der Code. Er wird nur in diesem Browser erzeugt und nirgendwohin geschickt.</p>
+      <input id="qrKey" class="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Schlüssel eingeben" style="margin-top:10px">
+      <div class="row-actions"><button class="mini" id="qrMake">QR-Code zeigen</button></div>
+      <canvas id="qrCanvas" style="display:none;margin-top:12px;width:100%;max-width:260px;background:#fff;border-radius:8px"></canvas>
+      <p class="status" id="qrStatus"></p>
+    </section>
+
     <section>
       <h2>Geplant</h2>
       <ul class="list" id="scheduled"></ul>
@@ -206,8 +219,10 @@ li.msg .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; }
   </main>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script>
-const API = 'https://qihbazuvngvfvbjvdxhr.supabase.co/functions/v1/send-message';
+const API ='https://qihbazuvngvfvbjvdxhr.supabase.co/functions/v1/send-message';
 const KEY = 'vestaboard-send-token';
 let token = null;
 let color = null;               // Hintergrundfarbe für alle leeren Felder
@@ -610,6 +625,44 @@ async function saveToken() {
 $('text').addEventListener('input', () => { updateSendState(); renderBoard($('text').value); });
 $('send').addEventListener('click', send);
 $('saveToken').addEventListener('click', saveToken);
+
+// Foto eines QR-Codes lesen: der Schlüssel wird eingetragen und sofort gespeichert
+$('qrFile').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, c.width, c.height);
+    const found = typeof jsQR === 'function' ? jsQR(data.data, data.width, data.height) : null;
+    if (!found) {
+      $('setupStatus').textContent = 'Kein QR-Code auf dem Foto erkannt. Bitte noch einmal versuchen, am besten näher und gerade.';
+      return;
+    }
+    $('tokenInput').value = found.data.trim();
+    saveToken();
+  };
+  img.onerror = () => { $('setupStatus').textContent = 'Das Foto konnte nicht geöffnet werden.'; };
+  img.src = URL.createObjectURL(file);
+  e.target.value = '';
+});
+
+// QR-Code für einen Schlüssel erzeugen (nur lokal im Browser)
+$('qrMake').addEventListener('click', () => {
+  const key = $('qrKey').value.trim();
+  const canvas = $('qrCanvas');
+  if (!key) { $('qrStatus').textContent = 'Bitte erst den Schlüssel eingeben.'; return; }
+  if (typeof QRCode === 'undefined') { $('qrStatus').textContent = 'Die QR-Bibliothek ist nicht geladen. Seite neu laden.'; return; }
+  QRCode.toCanvas(canvas, key, { width: 260, margin: 2 }, (err) => {
+    if (err) { $('qrStatus').textContent = 'Der QR-Code konnte nicht erzeugt werden.'; return; }
+    canvas.style.display = 'block';
+    $('qrStatus').textContent = 'Fertig. Bitte nach dem Scannen oder Ausdrucken das Feld leeren.';
+  });
+});
 $('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveToken(); });
 $('list').addEventListener('click', onListClick);
 $('scheduled').addEventListener('click', onScheduledClick);
