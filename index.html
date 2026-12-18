@@ -179,6 +179,11 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       <div class="when hidden guest-hide" id="whenOnce">
         <label for="when">Wann genau?</label>
         <input id="when" type="datetime-local">
+        <div class="row-actions">
+          <button class="mini" type="button" data-in="15">In 15 Min</button>
+          <button class="mini" type="button" data-in="60">In 1 Std</button>
+          <button class="mini" type="button" data-in="120">In 2 Std</button>
+        </div>
       </div>
       <div class="when hidden guest-hide" id="whenDaily">
         <label for="dailyAt">Jeden Tag um</label>
@@ -479,6 +484,14 @@ $('clearPattern').addEventListener('click', () => {
 
 document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $('when').addEventListener('input', updateSendState);
+// Schnell-Erinnerung: Zeitpunkt in 15 Minuten, 1 oder 2 Stunden setzen (Ortszeit des Geräts)
+document.querySelectorAll('[data-in]').forEach((b) => b.addEventListener('click', () => {
+  const d = new Date(Date.now() + Number(b.dataset.in) * 60000);
+  const p = (n) => String(n).padStart(2, '0');
+  $('when').value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  setMode('once');
+  $('text').focus();
+}));
 $('dailyAt').addEventListener('input', updateSendState);
 
 const STATUS_LABEL = { sent: 'gesendet', failed: 'fehlgeschlagen', queued: 'wartet' };
