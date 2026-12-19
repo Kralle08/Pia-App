@@ -737,6 +737,7 @@ async function send() {
   }
   if (remindLater) {
     payload.run_at = new Date(Date.now() + remindLater * 60000).toISOString();
+    payload.auto_restore = true; // Erinnerung: nach 5 Minuten kommt der vorherige Stand zurück
     url = API + '?scheduled=1';
   } else if (mode === 'once') {
     // datetime-local ist die Ortszeit des Geräts (Berlin); umgerechnet in UTC
