@@ -167,6 +167,13 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
     <div class="board" id="board" aria-label="Vorschau des Boards"></div>
     <p class="hint">Tippe auf ein leeres Feld, um es zu färben. Noch einmal tippen wechselt die Farbe, dann kommt ein Herz, dann ist es wieder leer.</p>
 
+    <section class="card owner-only">
+      <h2>Aktuell am Board</h2>
+      <div class="board" id="boardNow" aria-label="Aktueller Stand des Boards"></div>
+      <p class="hint" id="boardNowInfo"></p>
+      <div class="row-actions"><button class="mini" id="boardNowRefresh">Aktualisieren</button></div>
+    </section>
+
     <section class="card">
       <h2>Nachricht</h2>
       <textarea id="text" placeholder="Was soll am Board stehen?"></textarea>
@@ -454,8 +461,47 @@ function showApp() {
   updateSendState();
   loadList();
   loadScheduled();
+  loadBoardNow();
   applyRole();
 }
+
+// Aktueller Stand des Boards (nur Besitzer, andere bekommen 403 und sehen nichts)
+const BOARD_SPECIAL = { 55: ',', 56: '.', 59: '/', 60: '?', 62: '♥' };
+const BOARD_COLOR_IDS = { 63: 'rot', 64: 'orange', 65: 'gelb', 66: 'gruen', 67: 'blau', 68: 'violett', 69: 'weiss', 70: 'schwarz' };
+function codeToTile(c) {
+  if (c === 0) return { ch: '', bg: null };
+  if (c >= 1 && c <= 26) return { ch: String.fromCharCode(64 + c), bg: null };
+  if (c >= 27 && c <= 35) return { ch: String(c - 26), bg: null };
+  if (c === 36) return { ch: '0', bg: null };
+  if (BOARD_SPECIAL[c]) return { ch: BOARD_SPECIAL[c], bg: null };
+  if (BOARD_COLOR_IDS[c]) return { ch: '', bg: COLOR_HEX[BOARD_COLOR_IDS[c]] };
+  return { ch: '', bg: null };
+}
+
+async function loadBoardNow() {
+  const info = $('boardNowInfo');
+  try {
+    const res = await fetch(API + '?board=1', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) { $('boardNow').innerHTML = ''; info.textContent = ''; return; }
+    const { board } = await res.json();
+    if (!board || !Array.isArray(board.rows)) { info.textContent = 'Noch kein Stand bekannt.'; return; }
+    let html = '';
+    board.rows.forEach((row) => row.forEach((c) => {
+      const t = codeToTile(c);
+      const style = t.bg ? ` style="background:${t.bg}"` : '';
+      html += `<div class="tile"${style}>${esc(t.ch)}</div>`;
+    }));
+    $('boardNow').innerHTML = html;
+    const when = new Date(board.updated_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    let note = 'Stand: ' + when;
+    if (board.live_clock) note += ' · digitale Uhr läuft';
+    else if (board.clock_until) note += ' · Uhr-Anzeige (kommt danach zurück)';
+    info.textContent = note;
+  } catch (e) {
+    info.textContent = 'Keine Verbindung zum Board-Stand.';
+  }
+}
+$('boardNowRefresh').addEventListener('click', loadBoardNow);
 
 // Rolle erkennen, ohne etwas zu verändern:
 // - Leerer Name beim Anlegen: nur der Besitzer bekommt 400, alle anderen 403.
@@ -655,7 +701,11 @@ function parseRelative(text) {
   if (mins < 1 || mins > 1440) return null;
   let cleaned = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
   // „erinnere mich (daran) (an)“ am Anfang weglassen, nur die Sache bleibt am Board
-  cleaned = cleaned.replace(/^erinnere?\s+(mich|uns)\s+(bitte\s+)?(daran\s+)?(an\s+)?/i, '').trim();
+  cleaned = cleaned.replace(/^erinnere?\s+(mich|uns)\s+(bitte\s+)?(daran\s+)?((an|ans|an das)\s+)?/i, '').trim();
+  // Komma, Doppelpunkt und „dass“ am Anfang weglassen („, dass ich Pia liebe“ wird „Ich liebe Pia“)
+  cleaned = cleaned.replace(/^[,;:.\-\s]+/, '').replace(/^dass\s+/i, '').trim();
+  // „an“ oder „ans“ direkt am Anfang (z. B. „in 10 Minuten ans Fenster“) weglassen
+  cleaned = cleaned.replace(/^(an|ans)\s+/i, '').trim();
   return { mins, cleaned };
 }
 
