@@ -257,6 +257,16 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       <p class="status" id="clockStatus"></p>
     </section>
 
+    <section class="card guest-hide">
+      <h2>Tagesspruch</h2>
+      <p class="hint">Dieser Spruch steht als Hauptspruch am Board. Uhr, Countdown oder Nachrichten kommen dazwischen, bleiben aber höchstens eine Stunde. Danach steht wieder dieser Spruch da.</p>
+      <input id="dailyText" maxlength="45" placeholder="Dein Spruch für heute (max. 45 Zeichen)">
+      <div class="row-actions">
+        <button class="mini" id="dailySave">Als Tagesspruch setzen</button>
+      </div>
+      <p class="status" id="dailyStatus"></p>
+    </section>
+
     <section class="card owner-only">
       <h2>Verlauf</h2>
       <p class="hint">Löscht alle Einträge im Verlauf. Das Board bleibt, wie es ist.</p>
@@ -463,8 +473,50 @@ function showApp() {
   loadList();
   loadScheduled();
   loadBoardNow();
+  loadDaily();
   applyRole();
 }
+
+// Tagesspruch: lesen und setzen (Besitzer und Partnerin)
+async function loadDaily() {
+  try {
+    const res = await fetch(API + '?daily=1', { headers: { Authorization: 'Bearer ' + token } });
+    if (res.ok) {
+      const d = await res.json();
+      $('dailyText').value = d.daily_text ?? '';
+    }
+  } catch (e) { /* ohne Verbindung bleibt das Feld leer */ }
+}
+async function saveDaily() {
+  const info = $('dailyStatus');
+  const text = $('dailyText').value.trim();
+  if (!text) {
+    info.className = 'status bad';
+    info.textContent = 'Bitte einen Spruch eingeben.';
+    return;
+  }
+  info.className = 'status';
+  info.textContent = 'Wird gesetzt …';
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ daily_text: text }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      info.className = 'status ok';
+      info.textContent = d.shown ? 'Steht jetzt am Board.' : 'Gespeichert. Er kommt am Board, sobald die laufende Anzeige vorbei ist.';
+    } else {
+      info.className = 'status bad';
+      info.textContent = 'Das hat nicht geklappt.';
+    }
+  } catch (e) {
+    info.className = 'status bad';
+    info.textContent = 'Keine Verbindung. Prüf bitte das WLAN.';
+  }
+}
+$('dailySave').addEventListener('click', saveDaily);
 
 // Aktueller Stand des Boards (nur Besitzer, andere bekommen 403 und sehen nichts)
 const BOARD_SPECIAL = { 55: ',', 56: '.', 59: '/', 60: '?', 62: '♥' };
