@@ -589,6 +589,8 @@ async function loadBoardNow() {
     if (board.last_sender && board.last_sender.name) {
       const lw = new Date(board.last_sender.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
       info.textContent += ' · Letzte Nachricht von ' + board.last_sender.name + ' (' + lw + ')';
+    } else {
+      info.textContent += ' · DEBUG Absender fehlt: ' + JSON.stringify(board.last_sender ?? 'null') + ' | Felder: ' + Object.keys(board).join(',');
     }
   } catch (e) {
     info.textContent = 'Keine Verbindung zum Board-Stand.';
@@ -1115,6 +1117,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v46 · Seite 2026-12-20 14:38</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v46 · Seite 2026-12-20 14:50 (Debug)</p>
 </body>
 </html>
