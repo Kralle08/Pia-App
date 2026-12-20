@@ -145,6 +145,8 @@ body.preview-on #send, body.preview-on #dailySave, body.preview-on .board button
 body.preview-on input, body.preview-on textarea, body.preview-on .seg button,
 body.preview-on .row-actions button { pointer-events: none; opacity: .55; }
 body.preview-on #previewBar button { pointer-events: auto; opacity: 1; }
+/* In der Vorschau laufen die Daten über deinen Zugang: Verlauf dort ausblenden, sonst wäre er falsch */
+body.preview-on #list, body.preview-on #scheduled { display: none !important; }
 </style>
 </head>
 <body>
@@ -299,7 +301,7 @@ body.preview-on #previewBar button { pointer-events: auto; opacity: 1; }
       <p class="status" id="scheduledStatus"></p>
     </section>
 
-    <section>
+    <section class="guest-hide">
       <h2>Zuletzt gesendet</h2>
       <ul class="list" id="list"></ul>
       <p class="status" id="listStatus"></p>
@@ -605,7 +607,7 @@ function setPreview(view) {
   const on = role !== realRole;
   document.body.classList.toggle('preview-on', on);
   $('previewBar').classList.toggle('hidden', !on);
-  $('previewText').textContent = role === 'guest' ? 'Vorschau: so sehen Gäste die Seite' : 'Vorschau: so sieht Pia die Seite';
+  $('previewText').textContent = role === 'guest' ? 'Vorschau: so sehen Gäste die Seite' : 'Vorschau: so sieht Pia die Seite (Verlauf hier ausgeblendet, Pia sieht nur ihren eigenen)';
 }
 document.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => setPreview(b.dataset.preview)));
 $('previewExit').addEventListener('click', () => setPreview('owner'));
