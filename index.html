@@ -140,9 +140,18 @@ body[data-role="guest"] .guest-hide,
 body[data-role="partner"] .owner-only,
 body[data-role="guest"] .owner-only { display: none !important; }
 body[data-role="guest"] button[data-act="delete"] { display: none !important; }
+body.preview-on { padding-top: 56px; }
+body.preview-on #send, body.preview-on #dailySave, body.preview-on .board button,
+body.preview-on input, body.preview-on textarea, body.preview-on .seg button,
+body.preview-on .row-actions button { pointer-events: none; opacity: .55; }
+body.preview-on #previewBar button { pointer-events: auto; opacity: 1; }
 </style>
 </head>
 <body>
+<div id="previewBar" class="hidden" style="position:fixed;top:0;left:0;right:0;z-index:50;background:#1A1A1A;color:#FFD60A;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px">
+  <span id="previewText"></span>
+  <button class="mini" id="previewExit" style="background:#FFD60A;color:#1A1A1A">Zurück zu meiner Ansicht</button>
+</div>
 <div class="wrap">
   <header>
     <h1>Vestaboard senden</h1>
@@ -165,18 +174,36 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
   </section>
 
   <main id="app" class="stack hidden">
-    <div class="board" id="board" aria-label="Vorschau des Boards"></div>
-    <p class="hint">Tippe auf ein leeres Feld, um es zu färben. Noch einmal tippen wechselt die Farbe, dann kommt ein Herz, dann ist es wieder leer.</p>
-
     <section class="card owner-only">
+      <h2>Ansicht testen</h2>
+      <p class="hint">Zeigt die Seite so, wie Gäste oder Pia sie sehen. Zum Ansehen gedacht: Senden und Speichern sind in dieser Ansicht gesperrt.</p>
+      <div class="row-actions">
+        <button class="mini" data-preview="guest">Gäste-Ansicht</button>
+        <button class="mini" data-preview="partner">Pia-Ansicht</button>
+      </div>
+    </section>
+
+    <section class="card guest-hide">
       <h2>Aktuell am Board</h2>
       <div class="board" id="boardNow" aria-label="Aktueller Stand des Boards"></div>
       <p class="hint" id="boardNowInfo"></p>
       <div class="row-actions"><button class="mini" id="boardNowRefresh">Aktualisieren</button></div>
     </section>
 
+    <section class="card guest-hide">
+      <h2>Tagesspruch</h2>
+      <p class="hint">Dieser Spruch steht als Hauptspruch am Board. Uhr, Countdown oder Nachrichten kommen dazwischen, bleiben aber höchstens eine Stunde. Danach steht wieder dieser Spruch da.</p>
+      <input id="dailyText" placeholder="Dein Spruch für heute (max. 45 Zeichen)">
+      <div class="row-actions">
+        <button class="mini" id="dailySave">Als Tagesspruch setzen</button>
+      </div>
+      <p class="status" id="dailyStatus"></p>
+    </section>
+
     <section class="card">
       <h2>Nachricht</h2>
+      <div class="board" id="board" aria-label="Vorschau des Boards"></div>
+      <p class="hint">Tippe auf ein leeres Feld, um es zu färben. Noch einmal tippen wechselt die Farbe, dann kommt ein Herz, dann ist es wieder leer.</p>
       <textarea id="text" placeholder="Was soll am Board stehen?"></textarea>
 
       <div class="seg guest-hide" role="group" aria-label="Wann senden">
@@ -217,6 +244,24 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       </div>
     </section>
 
+    <section class="card guest-hide">
+      <h2>Digitale Uhr</h2>
+      <p class="hint">Zeigt jede Minute die Uhrzeit, z. B. „12.25“, bis jemand eine Nachricht sendet.</p>
+      <div class="row-actions">
+        <button class="mini" id="liveOn">Digitale Uhr einschalten</button>
+        <button class="mini" id="liveOff">Digitale Uhr ausschalten</button>
+      </div>
+      <p class="hint">Hintergrund der Uhr:</p>
+      <div class="row-actions">
+        <button class="mini" data-bg="schwarz">Schwarz</button>
+        <button class="mini" data-bg="rot">Rot</button>
+        <button class="mini" data-bg="gelb">Gelb</button>
+        <button class="mini" data-bg="gruen">Grün</button>
+        <button class="mini" data-bg="blau">Blau</button>
+      </div>
+      <p class="status" id="clockStatus"></p>
+    </section>
+
     <section class="card owner-only">
       <h2>QR-Code für einen Schlüssel</h2>
       <p class="hint">Schlüssel eingeben, dann erscheint der Code. Er wird nur in diesem Browser erzeugt und nirgendwohin geschickt.</p>
@@ -239,34 +284,6 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       <p class="status bad" id="newError"></p>
     </section>
 
-    <section class="card guest-hide">
-      <h2>Digitale Uhr</h2>
-      <p class="hint">Zeigt jede Minute die Uhrzeit, z. B. „12.25“, bis jemand eine Nachricht sendet.</p>
-      <div class="row-actions">
-        <button class="mini" id="liveOn">Digitale Uhr einschalten</button>
-        <button class="mini" id="liveOff">Digitale Uhr ausschalten</button>
-      </div>
-      <p class="hint">Hintergrund der Uhr:</p>
-      <div class="row-actions">
-        <button class="mini" data-bg="schwarz">Schwarz</button>
-        <button class="mini" data-bg="rot">Rot</button>
-        <button class="mini" data-bg="gelb">Gelb</button>
-        <button class="mini" data-bg="gruen">Grün</button>
-        <button class="mini" data-bg="blau">Blau</button>
-      </div>
-      <p class="status" id="clockStatus"></p>
-    </section>
-
-    <section class="card guest-hide">
-      <h2>Tagesspruch</h2>
-      <p class="hint">Dieser Spruch steht als Hauptspruch am Board. Uhr, Countdown oder Nachrichten kommen dazwischen, bleiben aber höchstens eine Stunde. Danach steht wieder dieser Spruch da.</p>
-      <input id="dailyText" placeholder="Dein Spruch für heute (max. 45 Zeichen)">
-      <div class="row-actions">
-        <button class="mini" id="dailySave">Als Tagesspruch setzen</button>
-      </div>
-      <p class="status" id="dailyStatus"></p>
-    </section>
-
     <section class="card owner-only">
       <h2>Verlauf</h2>
       <p class="hint">Löscht alle Einträge im Verlauf. Das Board bleibt, wie es ist.</p>
@@ -287,6 +304,7 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
       <ul class="list" id="list"></ul>
       <p class="status" id="listStatus"></p>
     </section>
+
 
   </main>
 </div>
@@ -577,6 +595,20 @@ async function applyRole() {
   } catch (e) { /* bei Netzfehler bleibt die eingeschränkte Ansicht */ }
   document.body.dataset.role = role;
 }
+
+// Vorschau: zeigt die Seite so wie Gäste oder Pia sie sehen (nur Anzeige)
+let realRole = null;
+function setPreview(view) {
+  if (!realRole) realRole = document.body.dataset.role;
+  const role = view === 'owner' ? realRole : view;
+  document.body.dataset.role = role;
+  const on = role !== realRole;
+  document.body.classList.toggle('preview-on', on);
+  $('previewBar').classList.toggle('hidden', !on);
+  $('previewText').textContent = role === 'guest' ? 'Vorschau: so sehen Gäste die Seite' : 'Vorschau: so sieht Pia die Seite';
+}
+document.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => setPreview(b.dataset.preview)));
+$('previewExit').addEventListener('click', () => setPreview('owner'));
 
 // Tippen auf ein leeres Feld: Farbe weiterschalten
 $('board').addEventListener('click', (e) => {
