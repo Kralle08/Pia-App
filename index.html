@@ -140,6 +140,7 @@ body[data-role="guest"] .guest-hide,
 body[data-role="partner"] .owner-only,
 body[data-role="guest"] .owner-only { display: none !important; }
 body[data-role="guest"] button[data-act="delete"] { display: none !important; }
+body[data-role="owner"] .partner-only, body[data-role="guest"] .partner-only { display: none !important; }
 body.preview-on { padding-top: 56px; }
 body.preview-on #send, body.preview-on #dailySave, body.preview-on .board button,
 body.preview-on input, body.preview-on textarea, body.preview-on .seg button,
@@ -183,6 +184,13 @@ body.preview-on #list, body.preview-on #scheduled { display: none !important; }
         <button class="mini" data-preview="guest">Gäste-Ansicht</button>
         <button class="mini" data-preview="partner">Pia-Ansicht</button>
       </div>
+    </section>
+
+    <section class="card partner-only">
+      <h2>Benachrichtigungen</h2>
+      <p class="hint" id="pushInfo">Pia bekommt auf dem Handy eine Nachricht, sobald jemand etwas schickt oder eine Erinnerung kommt. Dafür muss die Pia-App auf dem Homebildschirm liegen (iPhone ab iOS 16.4).</p>
+      <div class="row-actions"><button class="mini" id="pushOn">Benachrichtigungen einschalten</button></div>
+      <p class="status" id="pushStatus"></p>
     </section>
 
     <section class="card guest-hide">
@@ -496,6 +504,7 @@ function showApp() {
   loadList();
   loadScheduled();
   loadBoardNow();
+  pushState();
   loadDaily();
   applyRole();
 }
@@ -575,6 +584,18 @@ async function loadBoardNow() {
     if (board.live_clock) note += ' · digitale Uhr läuft';
     else if (board.clock_until) note += ' · Uhr-Anzeige (kommt danach zurück)';
     info.textContent = note;
+    // Absender der letzten Nachricht: aus dem Verlauf, der für diese Person sichtbar ist
+    if (board.last_text) {
+      const hl = await fetch(API, { headers: { Authorization: 'Bearer ' + token } });
+      if (hl.ok) {
+        const { messages = [] } = await hl.json();
+        const last = messages.find((m) => m.body === board.last_text);
+        if (last && last.sender && last.sender.name) {
+          const lw = new Date(last.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+          info.textContent += ' · Letzte Nachricht von ' + last.sender.name + ' (' + lw + ')';
+        }
+      }
+    }
   } catch (e) {
     info.textContent = 'Keine Verbindung zum Board-Stand.';
   }
@@ -597,6 +618,50 @@ async function applyRole() {
   } catch (e) { /* bei Netzfehler bleibt die eingeschränkte Ansicht */ }
   document.body.dataset.role = role;
 }
+
+// Benachrichtigungen (nur Pia): Gerät anmelden
+function urlB64ToUint8Array(b64) {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const base = (b64 + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+async function pushState() {
+  const info = $('pushInfo');
+  const btn = $('pushOn');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    btn.disabled = true;
+    info.textContent = 'Auf diesem Gerät geht das nicht. Bitte die Pia-App vom Homebildschirm öffnen (iPhone ab iOS 16.4).';
+    return;
+  }
+  const reg = await navigator.serviceWorker.getRegistration('sw.js');
+  const sub = reg && await reg.pushManager.getSubscription();
+  if (sub) { btn.textContent = 'Benachrichtigungen sind an'; btn.disabled = true; }
+}
+$('pushOn').addEventListener('click', async () => {
+  const st = $('pushStatus');
+  st.className = 'status';
+  st.textContent = 'Wird eingerichtet …';
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { st.className = 'status bad'; st.textContent = 'Bitte im Handy die Mitteilungen für die Pia-App erlauben.'; return; }
+    const r = await fetch(API, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ vapid_public: true }) });
+    if (!r.ok) throw new Error('vapid');
+    const { publicKey } = await r.json();
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(publicKey) });
+    const j = sub.toJSON();
+    const s2 = await fetch(API, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ push_subscribe: { endpoint: j.endpoint, keys: j.keys } }) });
+    if (!s2.ok) throw new Error('subscribe');
+    st.className = 'status ok';
+    st.textContent = 'Eingerichtet. Ab jetzt kommt eine Nachricht aufs Handy.';
+    $('pushOn').textContent = 'Benachrichtigungen sind an';
+    $('pushOn').disabled = true;
+  } catch (e) {
+    st.className = 'status bad';
+    st.textContent = 'Das hat nicht geklappt. Bitte noch einmal versuchen oder die App neu öffnen.';
+  }
+});
 
 // Vorschau: zeigt die Seite so wie Gäste oder Pia sie sehen (nur Anzeige)
 let realRole = null;
