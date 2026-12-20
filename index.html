@@ -492,7 +492,9 @@ async function loadBoardNow() {
       html += `<div class="tile"${style}>${esc(t.ch)}</div>`;
     }));
     $('boardNow').innerHTML = html;
-    const when = new Date(board.updated_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    // Der Server liefert „2026-12-19 20:31:01.705+00“ (UTC). Das wird in ein eindeutiges ISO-Format gebracht, sonst zeigt Safari die UTC-Zeit an.
+    const iso = String(board.updated_at).replace(' ', 'T').replace(/\+00$/, 'Z');
+    const when = new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
     let note = 'Stand: ' + when;
     if (board.live_clock) note += ' · digitale Uhr läuft';
     else if (board.clock_until) note += ' · Uhr-Anzeige (kommt danach zurück)';
