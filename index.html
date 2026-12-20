@@ -286,11 +286,11 @@ body.preview-on #list, body.preview-on #scheduled { display: none !important; }
       <p class="status bad" id="newError"></p>
     </section>
 
-    <section class="card owner-only">
+    <section class="card guest-hide">
       <h2>Verlauf</h2>
-      <p class="hint">Löscht alle Einträge im Verlauf. Das Board bleibt, wie es ist.</p>
+      <p class="hint">Blendet alle Einträge nur in deiner Ansicht aus. Die Nachrichten bleiben gespeichert, und die anderen sehen sie weiter.</p>
       <div class="row-actions">
-        <button class="mini danger" id="clearAll">Kompletten Verlauf löschen</button>
+        <button class="mini danger" id="clearAll">Meinen Verlauf leeren</button>
       </div>
       <p class="status" id="delStatus"></p>
     </section>
@@ -665,7 +665,7 @@ async function loadList() {
         <span class="meta">${esc(who)} · ${esc(when)}</span>
         <div class="actions">
           <button class="mini" data-act="resend">Nochmal senden</button>
-          <button class="mini danger" data-act="delete">Löschen</button>
+          <button class="mini danger" data-act="delete">Ausblenden</button>
         </div>
       </li>`;
     }).join('');
@@ -742,20 +742,20 @@ async function onListClick(e) {
   const li = btn.closest('li.msg');
   if (btn.dataset.act === 'resend') { resend(li.dataset.body); return; }
   if (btn.dataset.act === 'delete') {
-    if (!armOnce(btn, 'Löschen', 'Zum Löschen noch einmal auf „Löschen“ tippen. Das geht 8 Sekunden lang.')) return;
+    if (!armOnce(btn, 'Ausblenden', 'Zum Ausblenden noch einmal tippen. Das geht 8 Sekunden lang. Der Eintrag bleibt gespeichert.')) return;
     btn.disabled = true;
-    btn.textContent = 'Wird gelöscht …';
+    btn.textContent = 'Wird ausgeblendet …';
     try {
       const res = await fetch(API + '?id=' + encodeURIComponent(li.dataset.id), {
         method: 'DELETE',
         headers: { Authorization: 'Bearer ' + token },
       });
-      if (res.ok) { li.remove(); setStatus('Aus dem Verlauf gelöscht.', 'ok'); }
-      else { setStatus('Das Löschen hat nicht geklappt.', 'bad'); btn.disabled = false; btn.textContent = 'Löschen'; }
+      if (res.ok) { li.remove(); setStatus('In deiner Ansicht ausgeblendet. Der Eintrag bleibt gespeichert.', 'ok'); }
+      else { setStatus('Das Ausblenden hat nicht geklappt.', 'bad'); btn.disabled = false; btn.textContent = 'Ausblenden'; }
     } catch (err) {
       setStatus('Keine Verbindung. Prüf bitte das WLAN.', 'bad');
       btn.disabled = false;
-      btn.textContent = 'Löschen';
+      btn.textContent = 'Ausblenden';
     }
   }
 }
@@ -1002,10 +1002,10 @@ $('liveOff').addEventListener('click', () => setLiveClock(false));
 $('clearAll').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   const info = $('delStatus');
-  if (!armOnce(btn, 'Kompletten Verlauf löschen', 'Zum endgültigen Löschen noch einmal tippen. Das geht 8 Sekunden lang.')) return;
+  if (!armOnce(btn, 'Meinen Verlauf leeren', 'Zum Leeren noch einmal tippen. Das geht 8 Sekunden lang. Nur deine Ansicht wird leer.')) return;
   btn.disabled = true;
   info.className = 'status';
-  info.textContent = 'Verlauf wird gelöscht …';
+  info.textContent = 'Deine Ansicht wird geleert …';
   try {
     const res = await fetch(API + '?all=1', {
       method: 'DELETE',
@@ -1013,11 +1013,11 @@ $('clearAll').addEventListener('click', async (e) => {
     });
     if (res.ok) {
       info.className = 'status ok';
-      info.textContent = 'Der Verlauf ist leer. Das Board bleibt, wie es ist.';
+      info.textContent = 'Deine Ansicht ist leer. Die Nachrichten bleiben gespeichert.';
       loadList();
     } else {
       info.className = 'status bad';
-      info.textContent = 'Das Löschen hat nicht geklappt.';
+      info.textContent = 'Das hat nicht geklappt.';
     }
   } catch (err) {
     info.className = 'status bad';
