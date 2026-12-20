@@ -260,7 +260,7 @@ body[data-role="guest"] button[data-act="delete"] { display: none !important; }
     <section class="card guest-hide">
       <h2>Tagesspruch</h2>
       <p class="hint">Dieser Spruch steht als Hauptspruch am Board. Uhr, Countdown oder Nachrichten kommen dazwischen, bleiben aber höchstens eine Stunde. Danach steht wieder dieser Spruch da.</p>
-      <input id="dailyText" maxlength="45" placeholder="Dein Spruch für heute (max. 45 Zeichen)">
+      <input id="dailyText" placeholder="Dein Spruch für heute (max. 45 Zeichen)">
       <div class="row-actions">
         <button class="mini" id="dailySave">Als Tagesspruch setzen</button>
       </div>
@@ -337,6 +337,9 @@ function forgetToken() {
 
 // Gleiche Umschrift und Zeichen wie in der Funktion, damit die Vorschau stimmt.
 const KNOWN = /[A-Z0-9 ,.\/?♥❤]/;
+// Unsichtbares Variationszeichen (steckt z. B. in ❤️ aus der Emoji-Tastatur) zählt nicht als Zeichen
+function cleanText(s) { return s.replace(/\uFE0F/g, ''); }
+function boardCount(s) { return Array.from(cleanText(s)).length; }
 function toBoard(s) {
   const upper = s
     .replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE')
@@ -433,8 +436,8 @@ function updateSendState() {
   const shown = stripTime(t.value);
   const fits = !shown || layout(shown) !== null;
   $('count').textContent = fits
-    ? shown.length + ' / 45'
-    : shown.length + ' / 45 · zu lang für das Board';
+    ? boardCount(shown) + ' / 45'
+    : boardCount(shown) + ' / 45 · zu lang für das Board';
   $('count').style.color = fits ? '' : 'var(--bad)';
   const hasContent = !!t.value.trim() || !!color || hasPattern();
   const rel = parseRelative(t.value.trim());
@@ -489,7 +492,7 @@ async function loadDaily() {
 }
 async function saveDaily() {
   const info = $('dailyStatus');
-  const text = $('dailyText').value.trim();
+  const text = cleanText($('dailyText').value).trim();
   if (!text) {
     info.className = 'status bad';
     info.textContent = 'Bitte einen Spruch eingeben.';
@@ -772,7 +775,7 @@ function stripTime(text) {
 }
 
 async function send() {
-  const raw = $('text').value.trim();
+  const raw = cleanText($('text').value).trim();
   const rel = parseRelative(raw);
   const body = rel ? rel.cleaned : raw;
   if (!body && !color && !hasPattern()) {
