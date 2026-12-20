@@ -585,16 +585,10 @@ async function loadBoardNow() {
     else if (board.clock_until) note += ' · Uhr-Anzeige (kommt danach zurück)';
     info.textContent = note;
     // Absender der letzten Nachricht: aus dem Verlauf, der für diese Person sichtbar ist
-    if (board.last_text) {
-      const hl = await fetch(API, { headers: { Authorization: 'Bearer ' + token } });
-      if (hl.ok) {
-        const { messages = [] } = await hl.json();
-        const last = messages.find((m) => m.body === board.last_text);
-        if (last && last.sender && last.sender.name) {
-          const lw = new Date(last.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
-          info.textContent += ' · Letzte Nachricht von ' + last.sender.name + ' (' + lw + ')';
-        }
-      }
+    // Der Server liefert den Absender direkt mit (unabhängig vom Verlaufszeitraum)
+    if (board.last_sender && board.last_sender.name) {
+      const lw = new Date(board.last_sender.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+      info.textContent += ' · Letzte Nachricht von ' + board.last_sender.name + ' (' + lw + ')';
     }
   } catch (e) {
     info.textContent = 'Keine Verbindung zum Board-Stand.';
