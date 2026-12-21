@@ -572,7 +572,7 @@ $('dailySave').addEventListener('click', saveDaily);
 let giftState = { step: 0, intro: false, total: 3 };
 function renderGift() {
   if (giftState.step === 0 && !giftState.intro) {
-    $('giftSlots').innerHTML = '<p class="hint">Tippe auf den Knopf, dann erscheint am Board eine Einladung.</p><button class="mini" id="giftStart">Geschenk starten</button>';
+    $('giftSlots').innerHTML = '<p class="hint">Tippe auf den Knopf, dann erscheint am Board eine Einladung.</p><button class="mini" id="giftStart">🎁 Weihnachtsgeschenk auspacken</button>';
     return;
   }
   const parts = [];
@@ -1263,6 +1263,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v53 · Seite 2026-12-21 18:05 (Debug)</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v54 · Seite 2026-12-21 18:10 (Debug)</p>
 </body>
 </html>
