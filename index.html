@@ -600,6 +600,9 @@ async function sendGift() {
       $('giftCode').value = '';
       info.className = 'status ok';
       info.textContent = d.done ? 'Super, das war der letzte Code!' : 'Richtig! Schau aufs Board.';
+    } else if (d.board === 'failed') {
+      info.className = 'status bad';
+      info.textContent = 'Das Board hat gerade nicht geantwortet. Bitte gleich noch mal versuchen.';
     } else if (d.locked) {
       info.className = 'status bad';
       info.textContent = 'Zu viele Fehlversuche. Bitte warte eine Stunde.';
@@ -1207,6 +1210,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v51 · Seite 2026-12-21 15:00 (Debug)</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v52 · Seite 2026-12-21 17:50 (Debug)</p>
 </body>
 </html>
