@@ -65,6 +65,13 @@ button.tile.free { cursor: pointer; }
 .tile.heart, .heart { color: #d7261e; }
 button.tile.free:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .hint { font-size: 13px; color: var(--muted); margin: 0; }
+.gift-slot { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid #e3dfd6; border-radius: 10px; margin-bottom: 8px; }
+.gift-slot span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.gift-slot strong { font-weight: 600; font-size: 15px; }
+.gift-slot.done strong { color: #2f7d4a; }
+.gift-slot.locked { opacity: .5; }
+.gift-slot.active { border-color: var(--accent); }
+.gift-slot input { font-size: 18px; letter-spacing: .08em; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 textarea, .token, input[type="datetime-local"], input[type="time"] {
   width: 100%;
@@ -215,11 +222,7 @@ body.preview-on #list, body.preview-on #scheduled { display: none !important; }
 
     <section class="card guest-hide" id="giftCard">
       <h2>Weihnachtsgeschenk</h2>
-      <p class="hint" id="giftProgress">Lade …</p>
-      <input id="giftCode" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <div class="row-actions">
-        <button class="mini" id="giftSend">Code senden</button>
-      </div>
+      <div id="giftSlots"></div>
       <p class="status" id="giftStatus"></p>
     </section>
 
@@ -565,23 +568,40 @@ async function saveDaily() {
 }
 $('dailySave').addEventListener('click', saveDaily);
 
-// Weihnachtsgeschenk: Fortschritt lesen und Codes senden (nur Partnerin und Besitzer)
-function giftProgressText(g) {
-  if (g.locked_until && new Date(g.locked_until) > new Date()) {
-    return 'Gerade gesperrt. Bitte warte, dann geht es weiter.';
+// Weihnachtsgeschenk: drei Codes nacheinander. Eingelöste zeigen "eingelöst", der nächste ist offen, die übrigen gesperrt.
+let giftState = { step: 0, total: 3 };
+function renderGift() {
+  const parts = [];
+  for (let i = 1; i <= giftState.total; i++) {
+    if (i <= giftState.step) {
+      parts.push(`<div class="gift-slot done"><span>Code ${i}</span><strong>eingelöst ✓</strong></div>`);
+    } else if (i === giftState.step + 1) {
+      parts.push(`<div class="gift-slot active"><label for="giftCode">Code ${i}</label><input id="giftCode" placeholder="Code ${i} eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="mini" id="giftSend">Code ${i} senden</button></div>`);
+    } else {
+      parts.push(`<div class="gift-slot locked"><span>Code ${i}</span><strong>noch gesperrt</strong></div>`);
+    }
   }
-  const left = g.total - g.step;
-  return left > 0 ? `Noch ${left} ${left === 1 ? 'Code' : 'Codes'} offen.` : 'Alle Codes sind eingelöst.';
+  $('giftSlots').innerHTML = parts.join('');
+  if (giftState.step >= giftState.total) $('giftStatus').textContent = 'Alle drei Codes sind eingelöst.';
 }
 async function loadGift() {
   try {
     const res = await fetch(API + '?gift=1', { headers: { Authorization: 'Bearer ' + token } });
-    if (res.ok) $('giftProgress').textContent = giftProgressText(await res.json());
-  } catch (e) { /* ohne Verbindung bleibt der Text stehen */ }
+    if (!res.ok) return;
+    const g = await res.json();
+    giftState = { step: g.step, total: g.total };
+    renderGift();
+    if (g.locked_until && new Date(g.locked_until) > new Date()) {
+      $('giftStatus').className = 'status bad';
+      $('giftStatus').textContent = 'Gerade gesperrt. Bitte warte, dann geht es weiter.';
+    }
+  } catch (e) { /* ohne Verbindung bleibt die Anzeige, wie sie war */ }
 }
 async function sendGift() {
   const info = $('giftStatus');
-  const code = $('giftCode').value.replace(/[\s-]/g, '');
+  const input = $('giftCode');
+  if (!input) return;
+  const code = input.value.replace(/[\s-]/g, '');
   if (!code) {
     info.className = 'status bad';
     info.textContent = 'Bitte einen Code eingeben.';
@@ -597,7 +617,6 @@ async function sendGift() {
     });
     const d = await res.json().catch(() => ({}));
     if (res.ok && d.ok) {
-      $('giftCode').value = '';
       info.className = 'status ok';
       info.textContent = d.done ? 'Super, das war der letzte Code!' : 'Richtig! Schau aufs Board.';
     } else if (d.board === 'failed') {
@@ -610,7 +629,6 @@ async function sendGift() {
       info.className = 'status ok';
       info.textContent = 'Alle Codes sind schon eingelöst.';
     } else {
-      $('giftCode').value = '';
       info.className = 'status bad';
       info.textContent = 'Das war nicht der richtige Code. Probier es noch mal.';
     }
@@ -620,7 +638,8 @@ async function sendGift() {
     info.textContent = 'Keine Verbindung. Bitte gleich noch mal versuchen.';
   }
 }
-$('giftSend').addEventListener('click', sendGift);
+$('giftSlots').addEventListener('click', (e) => { if (e.target.id === 'giftSend') sendGift(); });
+$('giftSlots').addEventListener('keydown', (e) => { if (e.target.id === 'giftCode' && e.key === 'Enter') sendGift(); });
 
 // Vorschau: zeigt den Tagesspruch so, wie er am Board steht, während du tippst
 function renderDailyPreview() {
@@ -1210,6 +1229,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v52 · Seite 2026-12-21 17:50 (Debug)</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v52 · Seite 2026-12-21 17:58 (Debug)</p>
 </body>
 </html>
