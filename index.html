@@ -62,6 +62,7 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: 
   padding: 0;
 }
 button.tile.free { cursor: pointer; }
+.tile.heart, .heart { color: #d7261e; }
 button.tile.free:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .hint { font-size: 13px; color: var(--muted); margin: 0; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
@@ -204,10 +205,22 @@ body.preview-on #list, body.preview-on #scheduled { display: none !important; }
       <h2>Tagesspruch</h2>
       <p class="hint">Dieser Spruch steht als Hauptspruch am Board. Uhr, Countdown oder Nachrichten kommen dazwischen, bleiben aber höchstens eine Stunde. Danach steht wieder dieser Spruch da.</p>
       <input id="dailyText" placeholder="Dein Spruch für heute (max. 45 Zeichen)">
+      <div class="board" id="dailyPreview" aria-label="Vorschau Tagesspruch" style="margin:10px 0 6px"></div>
+      <p class="status" id="dailyPreviewInfo"></p>
       <div class="row-actions">
         <button class="mini" id="dailySave">Als Tagesspruch setzen</button>
       </div>
       <p class="status" id="dailyStatus"></p>
+    </section>
+
+    <section class="card guest-hide" id="giftCard">
+      <h2>Weihnachtsgeschenk</h2>
+      <p class="hint" id="giftProgress">Lade …</p>
+      <input id="giftCode" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div class="row-actions">
+        <button class="mini" id="giftSend">Code senden</button>
+      </div>
+      <p class="status" id="giftStatus"></p>
     </section>
 
     <section class="card">
@@ -422,12 +435,12 @@ function renderBoard(text) {
       const ch = rows[i][j];
       const p = pattern[i][j];
       if (ch) {
-        html.push(`<div class="tile">${esc(ch)}</div>`);
+        html.push(`<div class="tile${ch === "♥" ? " heart" : ""}">${esc(ch)}</div>`);
         continue;
       }
       let style = '';
       let inner = '';
-      if (p === 'herz') inner = '♥';
+      if (p === 'herz') inner = '<span class="heart">♥</span>';
       else if (p) style = ` style="background:${COLOR_HEX[p]}"`;
       else if (bg) style = ` style="background:${bg}"`;
       html.push(`<button class="tile free" data-i="${i}" data-j="${j}" aria-label="Feld ${i + 1}-${j + 1}"${style}>${inner}</button>`);
@@ -506,6 +519,7 @@ function showApp() {
   loadBoardNow();
   pushState();
   loadDaily();
+  loadGift();
   applyRole();
 }
 
@@ -516,6 +530,7 @@ async function loadDaily() {
     if (res.ok) {
       const d = await res.json();
       $('dailyText').value = d.daily_text ?? '';
+      renderDailyPreview();
     }
   } catch (e) { /* ohne Verbindung bleibt das Feld leer */ }
 }
@@ -550,6 +565,81 @@ async function saveDaily() {
 }
 $('dailySave').addEventListener('click', saveDaily);
 
+// Weihnachtsgeschenk: Fortschritt lesen und Codes senden (nur Partnerin und Besitzer)
+function giftProgressText(g) {
+  if (g.locked_until && new Date(g.locked_until) > new Date()) {
+    return 'Gerade gesperrt. Bitte warte, dann geht es weiter.';
+  }
+  const left = g.total - g.step;
+  return left > 0 ? `Noch ${left} ${left === 1 ? 'Code' : 'Codes'} offen.` : 'Alle Codes sind eingelöst.';
+}
+async function loadGift() {
+  try {
+    const res = await fetch(API + '?gift=1', { headers: { Authorization: 'Bearer ' + token } });
+    if (res.ok) $('giftProgress').textContent = giftProgressText(await res.json());
+  } catch (e) { /* ohne Verbindung bleibt der Text stehen */ }
+}
+async function sendGift() {
+  const info = $('giftStatus');
+  const code = $('giftCode').value.replace(/[\s-]/g, '');
+  if (!code) {
+    info.className = 'status bad';
+    info.textContent = 'Bitte einen Code eingeben.';
+    return;
+  }
+  info.className = 'status';
+  info.textContent = 'Wird geprüft …';
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gift_code: code }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok && d.ok) {
+      $('giftCode').value = '';
+      info.className = 'status ok';
+      info.textContent = d.done ? 'Super, das war der letzte Code!' : 'Richtig! Schau aufs Board.';
+    } else if (d.locked) {
+      info.className = 'status bad';
+      info.textContent = 'Zu viele Fehlversuche. Bitte warte eine Stunde.';
+    } else if (d.done) {
+      info.className = 'status ok';
+      info.textContent = 'Alle Codes sind schon eingelöst.';
+    } else {
+      $('giftCode').value = '';
+      info.className = 'status bad';
+      info.textContent = 'Das war nicht der richtige Code. Probier es noch mal.';
+    }
+    loadGift();
+  } catch (e) {
+    info.className = 'status bad';
+    info.textContent = 'Keine Verbindung. Bitte gleich noch mal versuchen.';
+  }
+}
+$('giftSend').addEventListener('click', sendGift);
+
+// Vorschau: zeigt den Tagesspruch so, wie er am Board steht, während du tippst
+function renderDailyPreview() {
+  const text = cleanText($('dailyText').value).trim();
+  const info = $('dailyPreviewInfo');
+  const rows = text ? layout(stripTime(text)) : null;
+  const grid = rows || [Array(15).fill(''), Array(15).fill(''), Array(15).fill('')];
+  $('dailyPreview').innerHTML = grid.flat().map((ch) => `<div class="tile${ch === "♥" ? " heart" : ""}">${esc(ch)}</div>`).join('');
+  if (!text) {
+    info.className = 'status';
+    info.textContent = 'So steht es am Board: Ohne Spruch kommt der nächste Countdown oder die Uhr.';
+  } else if (!rows) {
+    info.className = 'status bad';
+    info.textContent = 'Zu lang für das Board: höchstens 3 Zeilen mit je 15 Zeichen.';
+  } else {
+    info.className = 'status';
+    info.textContent = `So steht es am Board (${boardCount(text)} von 45 Zeichen).`;
+  }
+}
+$('dailyText').addEventListener('input', renderDailyPreview);
+renderDailyPreview();
+
 // Aktueller Stand des Boards (nur Besitzer, andere bekommen 403 und sehen nichts)
 const BOARD_SPECIAL = { 55: ',', 56: '.', 59: '/', 60: '?', 62: '♥' };
 const BOARD_COLOR_IDS = { 63: 'rot', 64: 'orange', 65: 'gelb', 66: 'gruen', 67: 'blau', 68: 'violett', 69: 'weiss', 70: 'schwarz' };
@@ -574,7 +664,7 @@ async function loadBoardNow() {
     board.rows.forEach((row) => row.forEach((c) => {
       const t = codeToTile(c);
       const style = t.bg ? ` style="background:${t.bg}"` : '';
-      html += `<div class="tile"${style}>${esc(t.ch)}</div>`;
+      html += `<div class="tile${t.ch === "♥" ? " heart" : ""}"${style}>${esc(t.ch)}</div>`;
     }));
     $('boardNow').innerHTML = html;
     // Der Server liefert „2026-12-19 20:31:01.705+00“ (UTC). Das wird in ein eindeutiges ISO-Format gebracht, sonst zeigt Safari die UTC-Zeit an.
@@ -1117,6 +1207,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v46 · Seite 2026-12-20 14:50 (Debug)</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v51 · Seite 2026-12-21 15:00 (Debug)</p>
 </body>
 </html>
