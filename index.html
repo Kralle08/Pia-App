@@ -569,8 +569,12 @@ async function saveDaily() {
 $('dailySave').addEventListener('click', saveDaily);
 
 // Weihnachtsgeschenk: drei Codes nacheinander. Eingelöste zeigen "eingelöst", der nächste ist offen, die übrigen gesperrt.
-let giftState = { step: 0, total: 3 };
+let giftState = { step: 0, intro: false, total: 3 };
 function renderGift() {
+  if (giftState.step === 0 && !giftState.intro) {
+    $('giftSlots').innerHTML = '<p class="hint">Tippe auf den Knopf, dann erscheint am Board eine Einladung.</p><button class="mini" id="giftStart">Geschenk starten</button>';
+    return;
+  }
   const parts = [];
   for (let i = 1; i <= giftState.total; i++) {
     if (i <= giftState.step) {
@@ -589,13 +593,40 @@ async function loadGift() {
     const res = await fetch(API + '?gift=1', { headers: { Authorization: 'Bearer ' + token } });
     if (!res.ok) return;
     const g = await res.json();
-    giftState = { step: g.step, total: g.total };
+    giftState = { step: g.step, intro: !!g.intro, total: g.total };
     renderGift();
     if (g.locked_until && new Date(g.locked_until) > new Date()) {
       $('giftStatus').className = 'status bad';
       $('giftStatus').textContent = 'Gerade gesperrt. Bitte warte, dann geht es weiter.';
     }
   } catch (e) { /* ohne Verbindung bleibt die Anzeige, wie sie war */ }
+}
+async function startGift() {
+  const info = $('giftStatus');
+  info.className = 'status';
+  info.textContent = 'Die Einladung wird ans Board geschickt …';
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gift_start: true }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (d.ok) {
+      info.className = 'status ok';
+      info.textContent = 'Die Einladung steht am Board.';
+    } else if (d.started) {
+      info.className = 'status';
+      info.textContent = 'Das Geschenk läuft schon.';
+    } else {
+      info.className = 'status bad';
+      info.textContent = 'Das Board hat gerade nicht geantwortet. Bitte gleich noch mal versuchen.';
+    }
+    loadGift();
+  } catch (e) {
+    info.className = 'status bad';
+    info.textContent = 'Keine Verbindung. Bitte gleich noch mal versuchen.';
+  }
 }
 async function sendGift() {
   const info = $('giftStatus');
@@ -638,7 +669,10 @@ async function sendGift() {
     info.textContent = 'Keine Verbindung. Bitte gleich noch mal versuchen.';
   }
 }
-$('giftSlots').addEventListener('click', (e) => { if (e.target.id === 'giftSend') sendGift(); });
+$('giftSlots').addEventListener('click', (e) => {
+  if (e.target.id === 'giftSend') sendGift();
+  if (e.target.id === 'giftStart') startGift();
+});
 $('giftSlots').addEventListener('keydown', (e) => { if (e.target.id === 'giftCode' && e.key === 'Enter') sendGift(); });
 
 // Vorschau: zeigt den Tagesspruch so, wie er am Board steht, während du tippst
@@ -1229,6 +1263,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v52 · Seite 2026-12-21 17:58 (Debug)</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v53 · Seite 2026-12-21 18:05 (Debug)</p>
 </body>
 </html>
