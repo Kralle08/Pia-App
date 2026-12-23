@@ -735,8 +735,6 @@ async function loadBoardNow() {
     if (board.last_sender && board.last_sender.name) {
       const lw = new Date(board.last_sender.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' });
       info.textContent += ' · Letzte Nachricht von ' + board.last_sender.name + ' (' + lw + ')';
-    } else {
-      info.textContent += ' · DEBUG Absender fehlt: ' + JSON.stringify(board.last_sender ?? 'null') + ' | Felder: ' + Object.keys(board).join(',');
     }
   } catch (e) {
     info.textContent = 'Keine Verbindung zum Board-Stand.';
@@ -814,7 +812,7 @@ function setPreview(view) {
   const on = role !== realRole;
   document.body.classList.toggle('preview-on', on);
   $('previewBar').classList.toggle('hidden', !on);
-  $('previewText').textContent = role === 'guest' ? 'Vorschau: so sehen Gäste die Seite' : 'Vorschau: so sieht Pia die Seite (Verlauf hier ausgeblendet, Pia sieht nur ihren eigenen)';
+  $('previewText').textContent = role === 'guest' ? 'Vorschau: so sehen Gäste die Seite' : 'Vorschau: so sieht Pia die Seite (Verlauf hier ausgeblendet)';
 }
 document.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => setPreview(b.dataset.preview)));
 $('previewExit').addEventListener('click', () => setPreview('owner'));
@@ -1231,7 +1229,7 @@ $('clearAll').addEventListener('click', async (e) => {
     info.textContent = 'Keine Verbindung. Prüf bitte das WLAN.';
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Kompletten Verlauf löschen';
+    btn.textContent = 'Meinen Verlauf leeren';
   }
 });
 
@@ -1263,6 +1261,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v54 · Seite 2026-12-21 18:10 (Debug)</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v59 · Seite 2026-12-23</p>
 </body>
 </html>
