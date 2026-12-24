@@ -71,7 +71,9 @@ button.tile.free:focus-visible { outline: 3px solid var(--accent); outline-offse
 .gift-slot.done strong { color: #2f7d4a; }
 .gift-slot.locked { opacity: .5; }
 .gift-slot.active { border-color: var(--accent); }
-.gift-slot input { font-size: 18px; letter-spacing: .08em; }
+.gift-slot input { width: 100%; border: 2px solid var(--accent); border-radius: 10px; padding: 12px; font: inherit; font-size: 18px; letter-spacing: .08em; background: #fdfcf8; color: var(--ink); }
+.field-label { display: block; font-weight: 600; font-size: 15px; margin: 14px 0 6px; }
+textarea.field { border: 2px solid var(--accent); min-height: 76px; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 textarea, .token, input[type="datetime-local"], input[type="time"] {
   width: 100%;
@@ -211,7 +213,8 @@ body.preview-on #list, body.preview-on #scheduled { display: none !important; }
     <section class="card guest-hide">
       <h2>Tagesspruch</h2>
       <p class="hint">Dieser Spruch steht als Hauptspruch am Board. Uhr, Countdown oder Nachrichten kommen dazwischen, bleiben aber höchstens eine Stunde. Danach steht wieder dieser Spruch da.</p>
-      <input id="dailyText" placeholder="Dein Spruch für heute (max. 45 Zeichen)">
+      <label for="dailyText" class="field-label">✏️ Hier deinen Spruch eintippen</label>
+      <textarea id="dailyText" class="field" rows="2" placeholder="Dein Spruch für heute (max. 45 Zeichen)"></textarea>
       <div class="board" id="dailyPreview" aria-label="Vorschau Tagesspruch" style="margin:10px 0 6px"></div>
       <p class="status" id="dailyPreviewInfo"></p>
       <div class="row-actions">
@@ -539,7 +542,7 @@ async function loadDaily() {
 }
 async function saveDaily() {
   const info = $('dailyStatus');
-  const text = cleanText($('dailyText').value).trim();
+  const text = cleanText($('dailyText').value).replace(/\s+/g, ' ').trim();
   if (!text) {
     info.className = 'status bad';
     info.textContent = 'Bitte einen Spruch eingeben.';
@@ -1261,6 +1264,6 @@ renderBoard('');
 token = loadToken();
 if (token) showApp(); else showSetup();
 </script>
-<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v59 · Seite 2026-12-23</p>
+<p id="appVersion" style="text-align:center;font-size:12px;color:var(--text-muted);margin:2rem 0 1rem;">Version: Server v59 · Seite 2026-12-23 09:20</p>
 </body>
 </html>
